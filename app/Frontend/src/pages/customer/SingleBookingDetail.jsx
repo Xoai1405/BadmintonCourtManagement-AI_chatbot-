@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { getCourtTypeLabel } from "../../utils/CourtUtils";
 import RescheduleBookingModal from "../../components/booking/RescheduleBookingModal";
+import PaymentQrModal from "../../components/booking/PaymentQrModal";
 import { canRescheduleBooking, useNow } from "../../utils/bookingTime";
 import {
   bookingApi,
@@ -22,6 +23,7 @@ import {
   Grid,
   CalendarClock,
   CircleDollarSign,
+  CreditCard,
   Info,
   Trash2,
   User,
@@ -245,6 +247,7 @@ export default function SingleBookingDetail() {
   // State mở Modal
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [isRescheduleModalOpen, setIsRescheduleModalOpen] = useState(false);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
 
   if (loading) {
     return (
@@ -286,6 +289,7 @@ export default function SingleBookingDetail() {
           navigate={navigate}
           onOpenCancel={() => setIsCancelModalOpen(true)}
           onOpenReschedule={() => setIsRescheduleModalOpen(true)}
+          onOpenPayment={() => setIsPaymentModalOpen(true)}
         />
       ) : (
         <CustomerRecurringBookingDetailLayout
@@ -301,6 +305,25 @@ export default function SingleBookingDetail() {
         <CancelModal
           booking={booking}
           onClose={() => setIsCancelModalOpen(false)}
+        />
+      )}
+
+      {/* Modal Thanh toán QR */}
+      {isPaymentModalOpen && (
+        <PaymentQrModal
+          booking={{
+            id: booking.id,
+            code: booking.code,
+            total: `${new Intl.NumberFormat("vi-VN").format(booking.amount)}đ`,
+            label: "booking",
+          }}
+          onClose={() => setIsPaymentModalOpen(false)}
+          onConfirm={async (payment) => {
+            await bookingApi.markMyBookingPaymentSubmitted(payment.id);
+            // Tải lại chi tiết (không hiện màn hình loading) để cập nhật trạng thái thanh toán
+            const refreshed = await bookingApi.getBookingDetail(payment.id);
+            if (refreshed) setBooking(normalizeBookingDetail(refreshed));
+          }}
         />
       )}
 
@@ -539,9 +562,17 @@ export const CustomerBookingDetailLayout = ({
   navigate,
   onOpenCancel,
   onOpenReschedule,
+  onOpenPayment,
   embedded = false,
   onBack,
 }) => {
+  // Nút "Thanh toán": booking lẻ đang chờ xác nhận và chưa thanh toán (giống trang danh sách)
+  const canPay =
+    !embedded &&
+    Boolean(onOpenPayment) &&
+    booking.type === "SINGLE" &&
+    booking.status === "PENDING" &&
+    booking.paymentStatus === "UNPAID";
   // Nút "Dời lịch": booking lẻ Chờ xác nhận / Đã xác nhận, tự ẩn khi còn <= 1 tiếng trước giờ chơi
   const now = useNow();
   const canReschedule = !embedded && canRescheduleBooking(booking, now);
@@ -986,6 +1017,14 @@ export const CustomerBookingDetailLayout = ({
                   >
                     <ArrowLeft size={16} /> Quay lại
                   </button>
+                  {canPay && (
+                    <button
+                      onClick={onOpenPayment}
+                      className="px-5 py-2.5 bg-emerald-500 border border-emerald-500 text-white rounded-lg text-sm font-semibold flex items-center justify-center gap-2 hover:bg-emerald-600 transition-colors"
+                    >
+                      <CreditCard size={16} /> Thanh toán
+                    </button>
+                  )}
                   {canReschedule && (
                     <button
                       onClick={onOpenReschedule}
