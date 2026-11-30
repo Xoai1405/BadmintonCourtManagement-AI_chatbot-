@@ -1,0 +1,16 @@
+package com.smashflow.backend.modules.identity.auth.repository;
+
+import java.util.List;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import com.smashflow.backend.modules.identity.auth.model.UserSession;
+import com.smashflow.backend.modules.identity.auth.model.enums.SessionStatus;
+
+public interface UserSessionRepository extends JpaRepository<UserSession, Long> {
+
+    List<UserSession> findByUser_IdAndStatus(
+            Long userId,
+            SessionStatus status
+    );
+}
