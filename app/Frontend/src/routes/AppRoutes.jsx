@@ -12,6 +12,7 @@ import VerifyEmailPage from "../pages/auth/VerifyEmailPage";
 import CheckEmailPage from "../pages/auth/CheckEmailPage";
 import ForgotPasswordPage from "../pages/auth/ForgotPasswordPage";
 import ResetPasswordPage from "../pages/auth/ResetPasswordPage";
+import { AUTH_STATUS } from "../context/AuthContext";
 
 // Customer
 import CourtList from "../pages/customer/CourtList";
@@ -43,9 +44,22 @@ import ServiceManagementPage from "../pages/manager/ServiceManagementPage";
 import UnauthorizedPage from "../pages/system/UnauthorizedPage";
 
 function HomeRedirect() {
-  const { isAuthenticated, user } = useAuth();
+  const { authStatus, user } = useAuth();
 
-  if (!isAuthenticated || !user) {
+  if (authStatus === AUTH_STATUS.INITIALIZING) {
+    return <div>Đang kiểm tra phiên đăng nhập...</div>;
+  }
+
+  if (authStatus === AUTH_STATUS.RESTORE_FAILED) {
+    return (
+      <div>
+        Không thể khôi phục phiên đăng nhập.
+        Vui lòng thử lại.
+      </div>
+    );
+  }
+
+  if (authStatus !== AUTH_STATUS.AUTHENTICATED || !user) {
     return <Navigate to="/login" replace />;
   }
 

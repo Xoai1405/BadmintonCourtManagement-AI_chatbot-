@@ -41,7 +41,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 
 public class AuthController {
-        @Value("${app.cors.allowed-origin:http://localhost:5173}")
+
         private static final String REFRESH_TOKEN_COOKIE_NAME = "refresh_token";
         private static final String AUTH_COOKIE_PATH = "/api/v1/auth";
         private static final Duration REFRESH_COOKIE_MAX_AGE = Duration.ofDays(7);
@@ -49,6 +49,7 @@ public class AuthController {
         private final AuthService authSer;
         private final EmailService emailService;
         private final PasswordResetService passwordResetService;
+        @Value("${app.cors.allowed-origin:http://localhost:5173}")
         private String allowedFrontendOrigin;
 
         @PostMapping("/register")

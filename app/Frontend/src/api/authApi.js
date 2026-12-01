@@ -2,7 +2,7 @@ import axiosClient from "./axiosClient";
 const getErrorMessage = (err, fallback) => {
   return err.response?.data?.message || err.response?.data?.error || fallback;
 };
-
+import { withAuthSessionLock } from "../auth/sessionLock";
 export const authApi = {
   login: async (credentials) => {
     try {
@@ -19,6 +19,16 @@ export const authApi = {
       throw error;
     }
   },
+
+  logout: async () => {
+  return withAuthSessionLock(async () => {
+    const response = await axiosClient.post(
+      "/api/v1/auth/logout"
+    );
+
+    return response.data;
+  });
+},
 
   register: async (userData) => {
     try {

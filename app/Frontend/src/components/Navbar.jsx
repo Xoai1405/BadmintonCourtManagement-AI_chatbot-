@@ -23,10 +23,12 @@ export default function Navbar() {
     .join("")
     .toUpperCase();
   const signOut = () => {
-    logout();
-    setOpen(false);
-    navigate("/login", { replace: true });
-  };
+  void logout();
+
+  setOpen(false);
+
+  navigate("/login", { replace: true });
+};
   return (
     <nav className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-5 px-4 sm:px-6 lg:px-8">
