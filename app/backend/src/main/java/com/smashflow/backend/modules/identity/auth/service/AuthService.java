@@ -13,6 +13,7 @@ import com.smashflow.backend.modules.identity.auth.dto.request.RegisterRequest;
 import com.smashflow.backend.modules.identity.auth.dto.response.LoginResponse;
 import com.smashflow.backend.modules.identity.auth.dto.response.RegisterResponse;
 import com.smashflow.backend.modules.identity.auth.exception.EmailNotVerifiedException;
+import com.smashflow.backend.modules.identity.auth.exception.InvalidRefreshTokenException;
 import com.smashflow.backend.modules.identity.user.model.User;
 import com.smashflow.backend.modules.identity.user.model.enums.Role;
 import com.smashflow.backend.modules.identity.user.model.enums.UserStatus;
@@ -28,6 +29,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtSer;
     private final EmailVerificationService emailVerificationService;
+    private final UserSessionService userSessionService;
 
     @Transactional
     public RegisterResponse register(RegisterRequest request) {
@@ -57,7 +59,7 @@ public class AuthService {
 
     }
 
-    public LoginResponse login(LoginRequest request) {
+    public LoginResult login(LoginRequest request) {
         String id = request.emailOrPhoneNumber();
 
         User user = userRepo.findByEmailOrPhoneNumber(id, id)
@@ -72,9 +74,68 @@ public class AuthService {
                     "Email chưa được xác thực. Vui lòng kiểm tra hộp thư của bạn.");
         }
 
-        String token = jwtSer.generateToken(request.emailOrPhoneNumber());
+        String accessToken = jwtSer.generateToken(request.emailOrPhoneNumber());
 
-        return new LoginResponse(token, user.getId(), user.getFullName(), user.getEmail(), user.getPhoneNumber(),
+        // Create Session and Refresh Token
+        SessionCreationResult sessionResult = userSessionService.createSession(user);
+
+        LoginResponse loginResponse = new LoginResponse(
+                accessToken,
+                user.getId(),
+                user.getFullName(),
+                user.getEmail(),
+                user.getPhoneNumber(),
                 user.getRole());
+
+        // Return internal result for AuthController
+        return new LoginResult(
+                loginResponse,
+                sessionResult.rawRefreshToken());
     }
+
+    public LoginResult refresh(String rawRefreshToken) {
+
+        // 1. Validate and rotate Refresh Token
+        RefreshSessionResult result = userSessionService.refreshSession(rawRefreshToken);
+
+        // 2. Only continue when Rotation succeeds
+        if (result.status() != RefreshSessionStatus.ROTATED) {
+            throw new InvalidRefreshTokenException(
+                    "Refresh session is no longer valid");
+        }
+
+        // 3. Validate returned data
+        if (result.userId() == null
+                || result.rawRefreshToken() == null) {
+            throw new InvalidRefreshTokenException(
+                    "Invalid refresh session result");
+        }
+
+        // 4. Load the latest User information
+        User user = userRepo.findById(result.userId())
+                .orElseThrow(() -> new InvalidRefreshTokenException(
+                        "User no longer exists"));
+
+        // 5. Generate a new Access Token using the canonical identifier
+        String accessToken = jwtSer.generateToken(user.getEmail());
+
+        // 6. Build the latest LoginResponse
+        LoginResponse loginResponse = new LoginResponse(
+                accessToken,
+                user.getId(),
+                user.getFullName(),
+                user.getEmail(),
+                user.getPhoneNumber(),
+                user.getRole());
+
+        // 7. Return both results for AuthController
+        return new LoginResult(
+                loginResponse,
+                result.rawRefreshToken());
+    }
+
+    public void logout(String rawRefreshToken) {
+        userSessionService.revokeSession(rawRefreshToken);
+    }
+
 }
