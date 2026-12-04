@@ -12,6 +12,7 @@ import com.smashflow.backend.modules.booking.single.model.Booking;
 import com.smashflow.backend.modules.booking.single.model.enums.BookingStatus;
 import com.smashflow.backend.modules.booking.single.model.enums.PaymentStatus;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -67,6 +68,7 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             @Param("blockingStatuses") Collection<BookingStatus> blockingStatuses);
 
     // Danh sách booking lẻ cho nhân viên (không thuộc gói lịch cố định)
+    @EntityGraph(attributePaths = { "customer", "court", "createdByStaff", "paidByStaff" })
     @Query("""
             select b from Booking b
             where b.recurringBooking is null

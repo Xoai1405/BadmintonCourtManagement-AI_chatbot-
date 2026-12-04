@@ -105,12 +105,23 @@ export default function BookingLookupPage() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([bookingApi.getStaffBookings(query), bookingApi.getStaffBookingOptions()])
-      .then(([items, options]) => { if (!cancelled) { setBookings(items); setCourts(options.courts); setCustomers(options.customers); } })
+    Promise.all([bookingApi.getStaffBookings(), bookingApi.getStaffBookingOptions({ includeServices: false })])
+      .then(([items, options]) => {
+        if (!cancelled) {
+          const customerOptions = new Map();
+          items.forEach((booking) => {
+            const customer = booking.customer;
+            if (customer?.id && !customerOptions.has(customer.id)) customerOptions.set(customer.id, customer);
+          });
+          setBookings(items);
+          setCourts(options.courts);
+          setCustomers([...customerOptions.values()]);
+        }
+      })
       .catch((err) => { if (!cancelled) setError(err.message); })
       .finally(() => { if (!cancelled) setIsLoading(false); });
     return () => { cancelled = true; };
-  }, [query]);
+  }, []);
 
   useEffect(() => {
     if (!isCourtOpen) return;
@@ -134,16 +145,17 @@ export default function BookingLookupPage() {
     }
     setIsCourtOpen(false);
     setIsDateOpen(false);
-    setError(""); setIsLoading(true); setQuery({ ...filters, courtIds: [...filters.courtIds] });
+    setError(""); setQuery({ ...filters, courtIds: [...filters.courtIds] });
   };
   const reset = () => {
     setFilters(emptyFilters); setStatuses([]); setPaymentStatuses([]); setBookingType("ALL");
     setIsCourtOpen(false);
     setIsDateOpen(false);
-    setError(""); setIsLoading(true); setQuery({ ...emptyFilters });
+    setError(""); setQuery({ ...emptyFilters });
   };
   const statusOptions = allStatusOptions.filter((item) => bookingType === "ALL" || item.type === bookingType);
-  const visible = bookings.filter((booking) => (bookingType === "ALL" || booking.type === bookingType)
+  const matchingBookings = bookingApi.filterStaffBookings(bookings, query);
+  const visible = matchingBookings.filter((booking) => (bookingType === "ALL" || booking.type === bookingType)
     && (!statuses.length || statuses.includes(`${booking.type}:${booking.status}`))
     && (!paymentStatuses.length || paymentStatuses.length === paymentOptions.length
       || (booking.type === "SINGLE" && paymentStatuses.includes(settlementStatus(booking)))));
@@ -190,7 +202,7 @@ export default function BookingLookupPage() {
       <div className="staff-lookup-toolbar">
         <div className="staff-lookup-tabs" role="group" aria-label="Loại đặt sân">
           {staffBookingTypes.map((item) => <button type="button" key={item.value} className={bookingType === item.value ? "is-active" : ""} aria-pressed={bookingType === item.value}
-            onClick={() => { setBookingType(item.value); setStatuses([]); setPaymentStatuses([]); }}>{item.label}{" "}<span className="staff-lookup-tab-count">{isLoading ? "…" : error ? "–" : bookings.filter((booking) => item.value === "ALL" || booking.type === item.value).length}</span></button>)}
+            onClick={() => { setBookingType(item.value); setStatuses([]); setPaymentStatuses([]); }}>{item.label}{" "}<span className="staff-lookup-tab-count">{isLoading ? "…" : error ? "–" : matchingBookings.filter((booking) => item.value === "ALL" || booking.type === item.value).length}</span></button>)}
         </div>
         <div className="staff-lookup-selects">
           <BookingMultiSelect label="Trạng thái" accessibleLabel="Lọc trạng thái booking" options={statusOptions} values={statuses} onChange={setStatuses} />

@@ -346,14 +346,22 @@ export const createRecurringBookingApi = async (payload) => { //BaoDen Them
   return response.data; //BaoDen Them
 }; //BaoDen Them
 
+let staffBookingListRequest;
+const staffBookingOptionsRequests = new Map();
+
 export const bookingApi = {
-  getStaffBookings: async (filters = {}) => {
+  getStaffBookings: () => {
+    if (!staffBookingListRequest) {
+      // Contract danh sách không có phone/email hay liên kết gói. Ghép detail/catalog ở adapter, không giả thêm query params.
+      // Booking lẻ và gói lịch cố định: dữ liệu thật từ backend
+      staffBookingListRequest = Promise.all([staffBookingRealApi.getBookings(), staffRecurringRealApi.getAll()])
+        .then(([singles, packages]) => [...singles.map(realToStaffBooking), ...packages.map(realToPackage)])
+        .finally(() => { staffBookingListRequest = null; });
+    }
+    return staffBookingListRequest;
+  },
+  filterStaffBookings: (items, filters = {}) => {
     const query = { ...filters, courtIds: (filters.courtIds ?? (filters.courtId ? [filters.courtId] : [])).map(String) };
-    if (query.fromDate && query.toDate && query.fromDate > query.toDate) throw new Error("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
-    // Contract danh sách không có phone/email hay liên kết gói. Ghép detail/catalog ở adapter, không giả thêm query params.
-    // Booking lẻ và gói lịch cố định: dữ liệu thật từ backend
-    const [singles, packages] = await Promise.all([staffBookingRealApi.getBookings(), staffRecurringRealApi.getAll()]);
-    const items = [...singles.map(realToStaffBooking), ...packages.map(realToPackage)];
     return items.filter((booking) => normalize(booking.customer.fullName).includes(normalize(query.name))
       && normalizePhone(booking.customer.phone).includes(normalizePhone(query.phone))
       && normalize(booking.customer.email).includes(normalize(query.email))
@@ -367,24 +375,21 @@ export const bookingApi = {
     // Booking lẻ và buổi thuộc gói đều lấy từ backend
     return realToStaffBooking(await staffBookingRealApi.getBooking(id));
   },
-  getStaffBookingOptions: async () => {
-    // Sân, gợi ý khách và danh mục dịch vụ lấy từ backend.
-    const [courtsRes, bookings, services] = await Promise.all([
-      axiosClient.get("/api/v1/courts").then((res) => res.data).catch(() => []),
-      staffBookingRealApi.getBookings().catch(() => []),
-      serviceApi.getAllServices(),
-    ]);
-    const customers = new Map();
-    bookings.forEach((booking) => {
-      const customer = booking.customer;
-      if (customer?.userId && !customers.has(customer.userId)) {
-        customers.set(customer.userId, { id: customer.userId, fullName: customer.fullName ?? "", phone: customer.phoneNumber ?? "", email: customer.email ?? "" });
-      }
-    });
-    return { courts: courtsRes.map((court) => ({ ...court, id: court.id })),
-      services: services.filter((service) => service.status === "ACTIVE").map((service) => ({ ...service, id: service.serviceId })),
-      customers: [...customers.values()],
-    };
+  getStaffBookingOptions: ({ includeCourts = true, includeServices = true } = {}) => {
+    const requestKey = `${includeCourts}:${includeServices}`;
+    if (!staffBookingOptionsRequests.has(requestKey)) {
+      const request = Promise.all([
+        includeCourts ? axiosClient.get("/api/v1/courts").then((res) => res.data).catch(() => []) : Promise.resolve([]),
+        includeServices ? serviceApi.getAllServices() : Promise.resolve([]),
+      ])
+        .then(([courtsRes, services]) => ({
+          courts: courtsRes.map((court) => ({ ...court, id: court.id })),
+          services: services.filter((service) => service.status === "ACTIVE").map((service) => ({ ...service, id: service.serviceId })),
+        }))
+        .finally(() => staffBookingOptionsRequests.delete(requestKey));
+      staffBookingOptionsRequests.set(requestKey, request);
+    }
+    return staffBookingOptionsRequests.get(requestKey);
   },
   updateStaffBookingStatus: async (id, status, input = {}) => {
     // Booking lẻ và buổi trong gói (backend)
