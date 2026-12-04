@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
-  MessageCircle,
   Crown,
   FileText,
   Calendar,
+  Info,
+  X,
 } from "lucide-react";
 import ChatbotButton from "../../components/ChatbotButton";
 import { courtApi } from "../../api/CourtApi";
-//import { getCourtImageById } from "../utils/CourtImageById";
+import { useAuth } from "../../hooks/useAuth";
 import { getCourtTypeLabel } from "../../utils/CourtUtils";
 //Helper trả chuỗi ngày-tháng-năm
 function toDateInputValue(date) {
@@ -41,6 +42,9 @@ function formatTime(time) {
 export default function CourtDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { isAuthenticated } = useAuth();
+  const [guestNoticeDismissed, setGuestNoticeDismissed] = useState(false);
   const [selectedDate, setSelectedDate] = useState("");
   const [now, setNow] = useState(null);
 
@@ -204,46 +208,73 @@ export default function CourtDetail() {
         <div className="flex flex-col lg:flex-row gap-8">
           {/* CỘT TRÁI */}
           <div className="w-full lg:w-1/3">
-            <div className="bg-white rounded-xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] overflow-hidden sticky top-24">
-              <img
-                src={court.imageUrl || "/images/default-court.webp"}
-                alt={court.name}
-                className="w-full h-56 object-cover"
-              />
-              <div className="p-5">
-                <div className="flex justify-between items-center mb-2">
-                  <h2 className="text-2xl font-bold text-gray-800">
-                    {court.name}
-                  </h2>
-                  <span className="px-3 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-[#00C475]">
-                    Hoạt động
-                  </span>
-                </div>
-                <p className="text-sm text-gray-500 mb-4">
-                  {getCourtTypeLabel(court.courtType)}
-                </p>
-
-                <div className="flex items-start gap-2 text-sm text-gray-600 mb-6 bg-gray-50 p-3 rounded-lg">
-                  {court.courtType.toString() === "VIP_INDOOR" ? (
-                    <Crown size={20} className="text-yellow-500 shrink-0" />
-                  ) : (
-                    <FileText size={20} className="text-gray-400 shrink-0" />
-                  )}
-                  <p>{court.description}</p>
-                </div>
-
-                <div>
-                  <p className="font-bold text-lg text-[#00C475]">
-                    {court.priceNormalHour.toLocaleString()}đ
-                    <span className="text-sm text-gray-500 font-normal">
-                      /giờ
+            <div className="sticky top-24">
+              <div className="bg-white rounded-xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] overflow-hidden">
+                <img
+                  src={court.imageUrl || "/images/default-court.webp"}
+                  alt={court.name}
+                  className="w-full h-56 object-cover"
+                />
+                <div className="p-5">
+                  <div className="flex justify-between items-center mb-2">
+                    <h2 className="text-2xl font-bold text-gray-800">
+                      {court.name}
+                    </h2>
+                    <span className="px-3 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-[#00C475]">
+                      Hoạt động
                     </span>
+                  </div>
+                  <p className="text-sm text-gray-500 mb-4">
+                    {getCourtTypeLabel(court.courtType)}
                   </p>
-                  <p className="text-xs text-gray-400">
-                    (Giờ cao điểm: {court.pricePeakHour.toLocaleString()}đ/giờ)
-                  </p>
+
+                  <div className="flex items-start gap-2 text-sm text-gray-600 mb-6 bg-gray-50 p-3 rounded-lg">
+                    {court.courtType.toString() === "VIP_INDOOR" ? (
+                      <Crown size={20} className="text-yellow-500 shrink-0" />
+                    ) : (
+                      <FileText size={20} className="text-gray-400 shrink-0" />
+                    )}
+                    <p>{court.description}</p>
+                  </div>
+
+                  <div>
+                    <p className="font-bold text-lg text-[#00C475]">
+                      {court.priceNormalHour.toLocaleString()}đ
+                      <span className="text-sm text-gray-500 font-normal">
+                        /giờ
+                      </span>
+                    </p>
+                    <p className="text-xs text-gray-400">
+                      (Giờ cao điểm: {court.pricePeakHour.toLocaleString()}đ/giờ)
+                    </p>
+                  </div>
                 </div>
               </div>
+
+              {!isAuthenticated && !guestNoticeDismissed && (
+                <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-emerald-200/80 bg-emerald-50/75 p-3.5 text-xs text-slate-700">
+                  <Info size={16} className="mt-0.5 shrink-0 text-[#00C475]" />
+                  <p className="flex-1 leading-relaxed">
+                    Bạn đang xem ở chế độ khách.{" "}
+                    <Link
+                      to="/login"
+                      state={{ returnTo: location.pathname }}
+                      className="font-semibold text-[#00C475] underline underline-offset-2 hover:text-[#00B068]"
+                    >
+                      Đăng nhập
+                    </Link>{" "}
+                    để đặt sân và lưu lịch sử booking.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setGuestNoticeDismissed(true)}
+                    aria-label="Đóng thông báo chế độ khách"
+                    className="rounded p-0.5 text-slate-400 hover:bg-emerald-100/70 hover:text-slate-600"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 

@@ -3,7 +3,7 @@ import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { AUTH_STATUS } from "../context/AuthContext";
 
-export default function RoleRoute({ allowedRoles = [] }) {
+export default function RoleRoute({ allowedRoles = [], allowGuest = false }) {
 
   const { authStatus, user } = useAuth();
 
@@ -27,6 +27,9 @@ export default function RoleRoute({ allowedRoles = [] }) {
     authStatus !== AUTH_STATUS.AUTHENTICATED ||
     !user
   ) {
+    if (allowGuest) {
+      return <Outlet />;
+    }
     return <Navigate to="/login" replace />;
   }
 

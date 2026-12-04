@@ -6,6 +6,10 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { useLocation } from "react-router-dom";
+import {
+  clearPendingBooking,
+  loadPendingBooking,
+} from "../../utils/pendingBookingStorage";
 export default function LoginPage() {
   const [emailOrPhoneNumber, setEmailOrPhoneNumber] = useState("");
   const [password, setPassword] = useState("");
@@ -94,13 +98,36 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-
-      await login({
+      const loggedInUser = await login({
         emailOrPhoneNumber: identifier,
         password,
       });
 
-      navigate("/");
+      if (loggedInUser?.role === "CUSTOMER") {
+        const pending = loadPendingBooking();
+        if (pending) {
+          navigate(`/customer/courts/${pending.courtId}/confirm`, {
+            replace: true,
+            state: pending,
+          });
+          return;
+        }
+
+        const returnTo = location.state?.returnTo;
+        if (
+          typeof returnTo === "string" &&
+          returnTo.startsWith("/customer/")
+        ) {
+          navigate(returnTo, { replace: true });
+          return;
+        }
+
+        navigate("/customer/courts", { replace: true });
+        return;
+      }
+
+      clearPendingBooking();
+      navigate("/", { replace: true });
     } catch (err) {
       setServerError(err.message || "Đăng nhập thất bại, vui lòng thử lại!");
       setNeedsVerification(err.code === "EMAIL_NOT_VERIFIED");
