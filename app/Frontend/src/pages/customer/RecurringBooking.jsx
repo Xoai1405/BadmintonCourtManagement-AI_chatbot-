@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'; //BaoDen Them
 import { courtApi } from '../../api/CourtApi'; //BaoDen Them
-import { previewRecurringBookingApi, createRecurringBookingApi } from '../../api/bookingApi'; //BaoDen Them
+import { previewRecurringBookingApi, createRecurringBookingApi, bookingApi } from '../../api/bookingApi'; //BaoDen Them
+import BookingSuccessModal from '../../components/booking/BookingSuccessModal';
 
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronDown, CalendarDays, Clock, MapPin, Search, Calendar as CalendarIcon, Info, CheckCircle2, AlertCircle, MessageCircle, X, Wallet } from 'lucide-react';
@@ -485,41 +486,27 @@ export default function RecurringBooking() {
 
       {/* ================= MODAL THÀNH CÔNG ================= */}
       {isSuccessModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 backdrop-blur-sm px-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-[450px] flex flex-col p-8 items-center text-center animate-scaleIn relative">
-            <button onClick={() => setIsSuccessModalOpen(false)} className="absolute top-4 right-4 text-gray-400 hover:bg-gray-100 p-1.5 rounded-full transition-colors"><X size={20} /></button>
-            
-            <div className="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center mb-5 mt-2">
-              <CheckCircle2 size={36} className="text-[#00C475]" />
-            </div>
-            
-            <h2 className="text-xl font-extrabold text-gray-800 mb-1">Gửi yêu cầu đặt lịch cố định thành công</h2>
-            <span className="px-3 py-1 bg-amber-50 text-amber-600 text-xs font-bold rounded-full mb-6 mt-2">Chờ xác nhận</span>
-
-            <div className="w-full bg-gray-50 border border-gray-100 rounded-xl p-4 mb-6 text-left text-[13px] space-y-3">
-              <div className="flex justify-between"><span className="text-gray-500">Sân</span><span className="font-bold text-gray-800">{getSelectedCourtName()}</span></div>
-              <div className="flex justify-between"><span className="text-gray-500">Khung giờ</span><span className="font-bold text-gray-800">{formattedTimeRange}</span></div>
-              <div className="flex justify-between"><span className="text-gray-500">Thời gian giao dịch</span><span className="font-bold text-gray-800">{startDate || '01/10/2026'} - {endDate || '31/12/2026'}</span></div>
-              <div className="flex justify-between"><span className="text-gray-500">Số buổi</span><span className="font-bold text-gray-800">{previewResult ? `${previewResult.totalSessions} Buổi` : '0 Buổi'}</span></div>
-              <div className="flex justify-between"><span className="text-gray-500">Chiết khấu</span><span className="font-bold text-gray-800">{previewResult ? `${previewResult.discountPercent}%` : '0%'}</span></div>
-              <div className="flex justify-between border-t border-gray-200 pt-3"><span className="text-gray-500 font-bold">Tổng tiền chu kỳ</span><span className="font-bold text-[#00C475] text-[15px]">{previewResult ? `${new Intl.NumberFormat("vi-VN").format(previewResult.totalPrice)}đ` : '0đ'}</span></div>
-            </div>
-
-            <div className="bg-orange-50/70 border border-orange-100 rounded-lg p-3 flex gap-3 items-start mb-6 text-left w-full">
-               <Info size={16} className="text-orange-500 shrink-0 mt-0.5" />
-               <p className="text-[11px] text-orange-700/90 leading-relaxed">Booking sẽ tự động hủy nếu không được nhân viên xác nhận trước thời điểm hết hạn giữ chỗ. Bạn sẽ nhận thông báo khi booking được xác nhận.</p>
-            </div>
-
-            <div className="flex flex-col gap-3 w-full">
-              <button onClick={() => navigate('/customer/bookings')} className="w-full bg-[#00C475] text-white py-3 rounded-xl font-bold hover:bg-[#00B068] transition-colors text-sm">
-                Xem chi tiết booking
-              </button>
-              <button onClick={() => setIsSuccessModalOpen(false)} className="w-full bg-white border border-gray-200 text-gray-600 py-3 rounded-xl font-bold hover:bg-gray-50 transition-colors text-sm">
-                Về danh sách sân
-              </button>
-            </div>
-          </div>
-        </div>
+        <BookingSuccessModal
+          title="Gửi yêu cầu đặt lịch cố định thành công"
+          rows={[
+            { label: "Sân", value: getSelectedCourtName() },
+            { label: "Khung giờ", value: formattedTimeRange },
+            { label: "Thời gian giao dịch", value: `${startDate} - ${endDate}` },
+            { label: "Số buổi", value: previewResult ? `${previewResult.totalSessions} Buổi` : '0 Buổi' },
+            { label: "Chiết khấu", value: previewResult ? `${previewResult.discountPercent}%` : '0%' },
+          ]}
+          totalLabel="Tổng tiền chu kỳ"
+          totalText={previewResult ? `${new Intl.NumberFormat("vi-VN").format(previewResult.totalPrice)}đ` : '0đ'}
+          payment={createdBookingId ? {
+            id: createdBookingId,
+            code: `#${createdBookingId}`,
+            total: previewResult ? `${new Intl.NumberFormat("vi-VN").format(previewResult.totalPrice)}đ` : '0đ',
+            label: 'gói lịch cố định',
+          } : null}
+          onConfirmPayment={(data) => bookingApi.markMyRecurringPaymentSubmitted(data.id)}
+          detailPath={createdBookingId ? `/customer/bookings/recurring-${createdBookingId}` : '/customer/bookings'}
+          onClose={() => setIsSuccessModalOpen(false)}
+        />
       )}
 
     </div>
