@@ -10,17 +10,24 @@ import {
 } from "lucide-react";
 
 import { bookingApi } from "../../api/bookingApi";
-import BookingSuccessModal from "../../components/booking/BookingSuccessModal";
+import AuthRequiredModal from "../../components/auth/AuthRequiredModal";
+import { useAuth } from "../../hooks/useAuth";
 import { getCourtTypeLabel } from "../../utils/CourtUtils";
+import {
+  clearPendingBooking,
+  loadPendingBooking,
+  savePendingBooking,
+} from "../../utils/pendingBookingStorage";
 
 export default function BookingConfirm() {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
 
-  // Dữ liệu chỉ tồn tại khi điều hướng từ CourtDetail.
-  // Nếu refresh/truy cập trực tiếp URL, state sẽ mất và quay lại chọn giờ.
-  const bookingData = location.state;
+  // Ưu tiên state điều hướng từ CourtDetail; fallback sang sessionStorage
+  // khi khách vừa hoàn tất đăng ký / xác thực email / đăng nhập quay lại.
+  const [bookingData] = useState(() => location.state ?? loadPendingBooking(id));
 
   const courtId = Number(bookingData?.courtId);
   const bookingDate = bookingData?.bookingDate;
@@ -34,6 +41,7 @@ export default function BookingConfirm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
   const [bookingResult, setBookingResult] = useState(null);
   useEffect(() => {
     if (!hasValidBookingData) {
@@ -72,7 +80,7 @@ export default function BookingConfirm() {
 
   // Gọi backend để tạo Booking.
   // axiosClient tự gửi Bearer token qua interceptor.
-  const handleConfirmBooking = async () => {
+  const submitBooking = async () => {
     try {
       setIsSubmitting(true);
       setSubmitError("");
@@ -84,6 +92,7 @@ export default function BookingConfirm() {
         endTime,
       });
 
+      clearPendingBooking();
       // bookingResult là dữ liệu thật backend trả về:
       // bookingCode, totalAmount, expireAt, PENDING...
       setBookingResult(booking);
@@ -96,6 +105,41 @@ export default function BookingConfirm() {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleConfirmBooking = async () => {
+    if (!isAuthenticated) {
+      savePendingBooking({
+        courtId,
+        bookingDate,
+        startTime,
+        endTime,
+        court,
+        selectedSlots,
+        previewTotalPrice,
+      });
+      setShowAuthModal(true);
+      return;
+    }
+
+    await submitBooking();
+  };
+
+  const handleAuthSuccess = async (loggedInUser) => {
+    setShowAuthModal(false);
+
+    if (loggedInUser?.role && loggedInUser.role !== "CUSTOMER") {
+      clearPendingBooking();
+      navigate("/", { replace: true });
+      return;
+    }
+
+    await submitBooking();
+  };
+
+  const handleCancelBooking = () => {
+    clearPendingBooking();
+    navigate(`/customer/courts/${courtId}`);
   };
 
   // Sau khi backend tạo booking, giá backend tính là giá chính thức.
@@ -226,7 +270,7 @@ export default function BookingConfirm() {
           <div className="flex justify-end gap-3 mt-8">
             <button
               type="button"
-              onClick={() => navigate(`/customer/courts/${courtId}`)}
+              onClick={handleCancelBooking}
               disabled={isSubmitting}
               className="px-8 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-lg text-sm font-semibold hover:bg-gray-50 transition-colors disabled:opacity-50"
             >
@@ -248,6 +292,12 @@ export default function BookingConfirm() {
       <button className="fixed bottom-8 right-8 w-14 h-14 bg-[#00C475] rounded-full flex items-center justify-center text-white shadow-lg hover:bg-[#00B068] transition-colors">
         <MessageCircle size={28} />
       </button>
+
+      <AuthRequiredModal
+        open={showAuthModal}
+        onClose={() => setShowAuthModal(false)}
+        onSuccess={handleAuthSuccess}
+      />
 
       {showSuccessModal && (
         <BookingSuccessModal

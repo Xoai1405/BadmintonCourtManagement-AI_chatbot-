@@ -61,6 +61,12 @@ public class SecurityConfig {
                                                                 "/error")
                                                 .permitAll()
                                                 .requestMatchers(
+                                                                HttpMethod.GET,
+                                                                "/api/v1/courts",
+                                                                "/api/v1/courts/id",
+                                                                "/api/v1/courts/*/availability")
+                                                .permitAll()
+                                                .requestMatchers(
                                                                 "/api/v1/price-configs/**",
                                                                 "/api/v1/business-hour-configs/**",
                                                                 "/api/admin/discount_configs/**",
@@ -69,6 +75,10 @@ public class SecurityConfig {
                                                 .hasRole("MANAGER")
                                                 .requestMatchers("/api/v1/staff/**")
                                                 .hasAnyRole("STAFF", "MANAGER")
+                                                .requestMatchers(
+                                                                "/api/v1/bookings/**",
+                                                                "/api/recurring-bookings/**")
+                                                .hasRole("CUSTOMER")
                                                 .requestMatchers(HttpMethod.POST, "/api/v1/services")
                                                 .hasRole("MANAGER")
                                                 .requestMatchers(HttpMethod.PUT, "/api/v1/services/*")

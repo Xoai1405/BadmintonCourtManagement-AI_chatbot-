@@ -22,6 +22,7 @@ import {
   retryPendingLogout,
   clearLogoutPending,
 } from "../auth/logoutState";
+import { clearPendingBooking } from "../utils/pendingBookingStorage";
 
 export const AuthContext = createContext(null);
 
@@ -98,6 +99,7 @@ export function AuthProvider({ children }) {
     markLogoutPending();
 
     // 2. Local Logout ngay lập tức
+    clearPendingBooking();
     clearAuthState();
 
     // 3. Yêu cầu Backend thu hồi Session

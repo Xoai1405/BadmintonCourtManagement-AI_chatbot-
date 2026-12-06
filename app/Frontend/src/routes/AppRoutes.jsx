@@ -60,7 +60,7 @@ function HomeRedirect() {
   }
 
   if (authStatus !== AUTH_STATUS.AUTHENTICATED || !user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/customer/courts" replace />;
   }
 
   const defaultRoutes = {
@@ -83,18 +83,21 @@ export default function AppRoutes() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-      {/* CUSTOMER AREA */}
-      <Route element={<RoleRoute allowedRoles={["CUSTOMER"]} />}>
+      {/* GUEST + CUSTOMER COURT BROWSING */}
+      <Route element={<RoleRoute allowedRoles={["CUSTOMER"]} allowGuest />}>
         <Route element={<CustomerLayout />}>
           <Route path="/customer/courts" element={<CourtList />} />
-
           <Route path="/customer/courts/:id" element={<CourtDetail />} />
-
           <Route
             path="/customer/courts/:id/confirm"
             element={<BookingConfirm />}
           />
+        </Route>
+      </Route>
 
+      {/* AUTHENTICATED CUSTOMER ONLY */}
+      <Route element={<RoleRoute allowedRoles={["CUSTOMER"]} />}>
+        <Route element={<CustomerLayout />}>
           <Route path="/customer/dashboard" element={<DashboardPage />} />
 
           <Route
