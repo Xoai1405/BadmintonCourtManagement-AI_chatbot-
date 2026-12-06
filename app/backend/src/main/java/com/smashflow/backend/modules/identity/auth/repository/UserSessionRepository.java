@@ -22,4 +22,5 @@ public interface UserSessionRepository extends JpaRepository<UserSession, Long> 
         @Lock(LockModeType.PESSIMISTIC_WRITE)
         @Query("SELECT s FROM UserSession s WHERE s.id = :id")
         Optional<UserSession> findByIdForUpdate(@Param("id") Long id);
+
 }

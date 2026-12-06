@@ -22,6 +22,7 @@ export default function LoginPage() {
 
   const location = useLocation();
   const passwordReset = location.state?.passwordReset === true;
+  const passwordChanged = location.state?.passwordChanged === true;
 
   const emailOrPhoneNumberRef = useRef(null);
   const passwordRef = useRef(null);
@@ -185,6 +186,12 @@ export default function LoginPage() {
             {passwordReset && !serverError && (
               <p className="login-success-notice" role="status">
                 Đặt lại mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.
+              </p>
+            )}
+
+            {passwordChanged && !serverError && (
+              <p className="login-success-notice" role="status">
+                Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.
               </p>
             )}
             {/* Lỗi từ server */}

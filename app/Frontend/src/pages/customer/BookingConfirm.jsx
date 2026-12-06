@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   AlertCircle,
   ArrowLeft,
   Banknote,
   CalendarClock,
-  CheckCircle2,
-  Clock,
   LayoutGrid,
   MessageCircle,
 } from "lucide-react";
@@ -302,74 +300,25 @@ export default function BookingConfirm() {
       />
 
       {showSuccessModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 backdrop-blur-sm px-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-[460px] p-8 text-center">
-            <div className="w-16 h-16 bg-[#00C475] text-white rounded-full flex items-center justify-center mx-auto mb-5 shadow-sm">
-              <CheckCircle2 size={36} strokeWidth={2.5} />
-            </div>
-
-            <h2 className="text-xl font-bold text-gray-800 mb-3">
-              Gửi yêu cầu đặt sân thành công
-            </h2>
-
-            <span className="inline-block bg-orange-50 text-orange-500 border border-orange-100 px-4 py-1 rounded-full text-[13px] font-semibold mb-8">
-              Đang giữ chỗ
-            </span>
-
-            <div className="space-y-4 text-sm mb-8">
-              <div className="flex justify-between items-center">
-                <span className="text-gray-500">Mã booking</span>
-                <span className="font-bold text-gray-800">
-                  {bookingResult?.bookingCode}
-                </span>
-              </div>
-
-              <div className="flex justify-between items-center">
-                <span className="text-gray-500">Sân</span>
-                <span className="font-bold text-gray-800">{court.name}</span>
-              </div>
-
-              <div className="flex justify-between items-center">
-                <span className="text-gray-500">Thời gian</span>
-                <span className="font-bold text-gray-800">
-                  {bookingDate} · {startTime} - {endTime}
-                </span>
-              </div>
-
-              <div className="flex justify-between items-center pt-2">
-                <span className="text-gray-500">Tổng tiền</span>
-                <span className="font-bold text-[#00C475] text-base">
-                  {confirmedTotal.toLocaleString("vi-VN")}đ
-                </span>
-              </div>
-            </div>
-
-            <div className="bg-orange-50 border border-orange-100 rounded-lg p-3.5 mb-8 flex items-start gap-3 text-left">
-              <Clock size={18} className="text-orange-500 shrink-0 mt-0.5" />
-
-              <p className="text-[13px] text-orange-600/90 leading-relaxed">
-                Đơn đặt sân đang được giữ chỗ trong 10 phút. Vui lòng hoàn tất
-                thanh toán trước thời điểm hết hạn.
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-3">
-              <Link
-                to="/customer/bookings"
-                className="w-full py-3 bg-[#00C475] text-white rounded-lg text-sm font-semibold hover:bg-[#00B068] transition-colors"
-              >
-                Xem booking của tôi
-              </Link>
-
-              <Link
-                to="/customer/courts"
-                className="w-full py-3 border border-gray-200 text-gray-600 rounded-lg text-sm font-semibold hover:bg-gray-50 transition-colors"
-              >
-                Về danh sách sân
-              </Link>
-            </div>
-          </div>
-        </div>
+        <BookingSuccessModal
+          title="Gửi yêu cầu đặt sân thành công"
+          rows={[
+            { label: "Mã booking", value: bookingResult?.bookingCode },
+            { label: "Sân", value: court.name },
+            { label: "Thời gian", value: `${bookingDate} · ${startTime} - ${endTime}` },
+          ]}
+          totalLabel="Tổng tiền"
+          totalText={`${confirmedTotal.toLocaleString("vi-VN")}đ`}
+          payment={bookingResult?.id ? {
+            id: bookingResult.id,
+            code: bookingResult.bookingCode,
+            total: `${confirmedTotal.toLocaleString("vi-VN")}đ`,
+            label: "booking",
+          } : null}
+          onConfirmPayment={(data) => bookingApi.markMyBookingPaymentSubmitted(data.id)}
+          detailPath={bookingResult?.id ? `/customer/bookings/${bookingResult.id}` : "/customer/bookings"}
+          onClose={() => setShowSuccessModal(false)}
+        />
       )}
     </div>
   );

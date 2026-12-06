@@ -52,6 +52,10 @@ public class SecurityConfig {
                                                 .requestMatchers(HttpMethod.GET, "/api/v1/reports")
                                                 .hasRole("MANAGER")
                                                 .requestMatchers(
+                                                                HttpMethod.POST,
+                                                                "/api/v1/auth/change-password")
+                                                .authenticated()
+                                                .requestMatchers(
                                                                 "/api/v1/auth/**",
 
                                                                 "/error")

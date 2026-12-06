@@ -260,4 +260,34 @@ public class UserSessionService {
                 activeTokens.forEach(token -> token.setStatus(RefreshTokenStatus.REVOKED));
         }
 
+        @Transactional
+        public void revokeAllSessions(User user) {
+                // Validate input
+                if (user == null || user.getId() == null) {
+                        throw new IllegalArgumentException(
+                                        "Người dùng không tồn tại");
+                }
+
+                List<UserSession> sessions = userSessionRepository.findByUser_IdAndStatus(user.getId(),
+                                SessionStatus.ACTIVE);
+
+                // revork each session
+                for (UserSession x : sessions) {
+                        if (x.getId() == null)
+                                continue;
+                        if (x.getStatus() == SessionStatus.EXPIRED)
+                                continue;
+                        if (x.getStatus() != SessionStatus.REVOKED) {
+                                x.setStatus(SessionStatus.REVOKED);
+                                x.setRevokedAt(LocalDateTime.now(ZoneOffset.UTC));
+                        }
+                        // Revoke remaining ACTIVE Refresh Tokens
+                        List<RefreshToken> activeTokens = refreshTokenRepository.findBySession_IdAndStatus(
+                                        x.getId(),
+                                        RefreshTokenStatus.ACTIVE);
+
+                        activeTokens.forEach(token -> token.setStatus(RefreshTokenStatus.REVOKED));
+                }
+        }
+
 }
