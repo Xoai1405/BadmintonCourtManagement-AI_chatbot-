@@ -98,7 +98,7 @@ public class RecurringBookingManagementService {
 
         @Transactional(readOnly = true)
         public List<RecurringBookingDetailResponse> getAllRecurringBookings() {
-                return recurringBookingRepo.findAllByOrderByCreatedAtDesc()
+                return recurringBookingRepo.findAllForStaffLookup()
                                 .stream()
                                 .map(r -> toResponse(r, false))
                                 .toList();
