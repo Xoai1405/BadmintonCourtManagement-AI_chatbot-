@@ -13,6 +13,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.smashflow.backend.modules.identity.auth.service.JwtService;
 import com.smashflow.backend.modules.identity.security.userdetails.CustomUserDetails;
+import com.smashflow.backend.modules.identity.security.userdetails.CustomUserDetailsService;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -40,10 +41,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String token = authHeader.substring(7);
 
         try {
+            Long userId = jwtService.extractUserId(token);
             String emailOrPhoneNumber = jwtService.extractEmailOrPhoneNumber(token);
 
-            if (emailOrPhoneNumber != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                UserDetails userDetails = userDetailsService.loadUserByUsername(emailOrPhoneNumber);
+            if ((userId != null || emailOrPhoneNumber != null)
+                    && SecurityContextHolder.getContext().getAuthentication() == null) {
+                UserDetails userDetails = (userId != null
+                        && userDetailsService instanceof CustomUserDetailsService customService)
+                                ? customService.loadUserById(userId)
+                                : userDetailsService.loadUserByUsername(emailOrPhoneNumber);
 
                 if (userDetails.isEnabled()
                         && userDetails.isAccountNonLocked()
