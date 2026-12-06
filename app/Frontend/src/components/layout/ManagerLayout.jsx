@@ -20,7 +20,7 @@ const menuItems = [
 ];
 
 export default function ManagerLayout() {
-  // Layout giữ kết quả mock API để sân và bảng giá dùng chung dữ liệu khi chuyển menu.
+  // Layout giữ dữ liệu API để sân và bảng giá dùng chung khi chuyển menu.
   const [courts, setCourts] = useState([]);
   const [priceConfigs, setPriceConfigs] = useState([]);
   const [businessHourConfig, setBusinessHourConfig] = useState(null);
