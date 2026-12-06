@@ -73,6 +73,19 @@ export const authApi = {
     }
   },
 
+  changePassword: async (currentPassword, newPassword) => {
+    try {
+        const response = await axiosClient.post("/api/v1/auth/change-password", {
+         currentPassword, newPassword
+        });
+        
+    }
+    catch (err) {
+        throw new Error(getErrorMessage(err, "Đổi mật khẩu thất bại"));
+    }
+      
+  },
+
   resetPassword: async (token, newPassword) => {
     try {
       const response = await axiosClient.post("/api/v1/auth/reset-password", {

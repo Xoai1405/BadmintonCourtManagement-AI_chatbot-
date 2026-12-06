@@ -27,7 +27,7 @@ export default function ManagerLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
 
-  // Layout giữ kết quả API để sân và bảng giá dùng chung dữ liệu khi chuyển menu.
+  // Layout giữ dữ liệu API để sân và bảng giá dùng chung khi chuyển menu.
   const [courts, setCourts] = useState([]);
   const [priceConfigs, setPriceConfigs] = useState([]);
   const [businessHourConfig, setBusinessHourConfig] = useState(null);

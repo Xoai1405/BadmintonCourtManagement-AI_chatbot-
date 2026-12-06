@@ -182,7 +182,7 @@ public class BookingService {
         public List<StaffBookingResponse> getStaffBookings() {
                 return bookingRepo.findAllSingleBookings()
                                 .stream()
-                                .map(this::toStaffResponse)
+                                .map(booking -> toStaffResponse(booking, false))
                                 .toList();
         }
 
@@ -451,6 +451,10 @@ public class BookingService {
         }
 
         private StaffBookingResponse toStaffResponse(Booking b) {
+                return toStaffResponse(b, true);
+        }
+
+        private StaffBookingResponse toStaffResponse(Booking b, boolean includeServices) {
                 User customer = b.getCustomer();
                 return new StaffBookingResponse(
                                 b.getId(),
@@ -482,8 +486,10 @@ public class BookingService {
                                 b.getRecurringBooking() == null ? null : b.getRecurringBooking().getId(),
                                 b.getRecurringBooking() == null ? null : b.getRecurringBooking().getStatus().name(),
                                 b.getRecurringBooking() == null ? null : b.getRecurringBooking().getDiscountRate(),
-                                bookingServiceRepo.findByBooking_IdOrderByIdAsc(b.getId()).stream()
-                                                .map(BookingServiceResponse::from).toList());
+                                includeServices
+                                                ? bookingServiceRepo.findByBooking_IdOrderByIdAsc(b.getId()).stream()
+                                                                .map(BookingServiceResponse::from).toList()
+                                                : List.of());
         }
 
         @Transactional

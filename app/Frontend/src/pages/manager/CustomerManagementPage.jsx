@@ -76,7 +76,7 @@ function CustomerSearchInput({ field, label, placeholder, value, customers, onCh
 }
 
 export default function CustomerManagementPage() {
-  // Danh sách và bộ lọc đi qua mock API; không lọc ngay trong lúc đang nhập.
+  // Danh sách và bộ lọc gọi API khi tải hoặc xác nhận tìm kiếm.
   const [filters, setFilters] = useState(emptyFilters);
   const [customerDirectory, setCustomerDirectory] = useState([]);
   const [visibleCustomers, setVisibleCustomers] = useState([]);

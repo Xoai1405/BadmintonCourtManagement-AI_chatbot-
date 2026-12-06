@@ -1,6 +1,5 @@
 import axiosClient from "./axiosClient";
 import { serviceApi } from "./serviceApi.js";
-import { mockBookingServices, mockStaffCourts, mockStaffBookings, mockStaffRecurringBookings, mockStaffRecurringSessions, mockStaffRecurringSessionLinks } from "../mocks/apiContract.js";
 
 export const staffBookingStatuses = [
   { value: "ALL", label: "Tất cả" },
@@ -45,161 +44,9 @@ export const formatBookingMoney = (amount) => `${new Intl.NumberFormat("vi-VN").
 export const formatBookingDate = (date) => date.split("-").reverse().join("/");
 export const formatBookingDays = (days) => days.map((day) => day === 7 ? "CN" : `T${day + 1}`).join(", ");
 
-// Mock DTO theo bản SE214_API Contract: resource/mảng trả thẳng, không có envelope.
-// bookingContractApi là ranh giới API; bookingApi.getStaff* chuyển DTO thành model của UI.
-// Không gọi mạng từ các hàm mock. Hàm create cuối file tiếp tục dùng backend thật.
-const staffBookingStore = structuredClone([...mockStaffBookings, ...mockStaffRecurringSessions]);
-const staffRecurringStore = structuredClone(mockStaffRecurringBookings);
-const sessionLinks = structuredClone(mockStaffRecurringSessionLinks);
-const staffRequest = (handler) => new Promise((resolve, reject) => {
-  setTimeout(() => {
-    try { resolve(structuredClone(handler())); }
-    catch (error) { reject(error); }
-  }, 120);
-});
 const normalize = (value = "") => value.trim().toLocaleLowerCase("vi-VN")
   .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
 const normalizePhone = (value = "") => value.replace(/[\s().+-]/g, "");
-const nextStatuses = { PENDING: ["CONFIRMED", "CANCELLED"], CONFIRMED: ["CHECKED_IN", "NO_SHOW", "CANCELLED"], CHECKED_IN: ["COMPLETED"] };
-const fail = (status, code, message) => { throw Object.assign(new Error(message), { status, code }); };
-const resource = (status, body) => ({ status, body });
-const validId = (id) => /^\d+$/.test(String(id)) && Number.isSafeInteger(Number(id)) && Number(id) > 0;
-const sessionLink = (id) => sessionLinks.find((item) => item.bookingId === Number(id));
-function staffBooking(id) {
-  const booking = validId(id) && staffBookingStore.find((item) => item.bookingId === Number(id));
-  if (!booking) fail(404, "BOOKING_NOT_FOUND", "Không tìm thấy booking. Vui lòng quay lại danh sách.");
-  return booking;
-}
-function recurringBooking(id) {
-  const group = staffRecurringStore.find((item) => item.id === Number(id));
-  if (!group) fail(404, "MOCK_PACKAGE_NOT_FOUND", "Không tìm thấy gói lịch cố định.");
-  return group;
-}
-function packageSessions(id) {
-  return staffBookingStore.filter((booking) => sessionLink(booking.bookingId)?.packageId === id);
-}
-function requireActivePackage(booking) {
-  const link = sessionLink(booking.bookingId);
-  if (link && recurringBooking(link.packageId).status !== "ACTIVE") {
-    fail(409, "BOOKING_INVALID_STATUS", "Gói lịch cố định không còn hoạt động.");
-  }
-}
-function updatePackageStatus(booking) {
-  const link = sessionLink(booking.bookingId);
-  if (!link) return;
-  const group = recurringBooking(link.packageId);
-  const sessions = packageSessions(group.id);
-  if (group.status === "ACTIVE" && sessions.every((item) => ["COMPLETED", "CANCELLED", "NO_SHOW"].includes(item.bookingStatus))) {
-    group.status = sessions.every((item) => item.bookingStatus === "CANCELLED") ? "CANCELLED" : "COMPLETED";
-    if (group.status === "CANCELLED") group.cancellationReason = booking.cancelReason;
-  }
-}
-function requireEditableServices(booking) {
-  requireActivePackage(booking);
-  if (booking.paymentStatus === "SETTLED" || ["COMPLETED", "CANCELLED", "NO_SHOW"].includes(booking.bookingStatus)) {
-    fail(409, "BOOKING_INVALID_STATUS", "Không thể sửa dịch vụ sau khi thu tiền hoặc booking đã kết thúc.");
-  }
-}
-function recalculate(booking) {
-  booking.servicePrice = booking.services.reduce((total, item) => total + item.subtotal, 0);
-  booking.totalAmount = booking.courtPrice + booking.servicePrice;
-}
-function bookingSummary(booking) {
-  return {
-    bookingId: booking.bookingId, bookingCode: booking.bookingCode, customerName: booking.customer.fullName,
-    courtName: booking.courtName, bookingDate: booking.bookingDate, startTime: booking.startTime, endTime: booking.endTime,
-    totalAmount: booking.totalAmount, bookingStatus: booking.bookingStatus, paymentStatus: booking.paymentStatus,
-  };
-}
-
-// Đây là metadata HTTP của transport mock, không phải JSON envelope.
-// Các API chưa có trong file (thu tiền, xóa dịch vụ, gói cố định) không được khai báo endpoint giả.
-export const mockBookingContractRequest = ({ method, path, query = {}, body = null }) => {
-  const requestBody = structuredClone(body);
-  const params = { ...query };
-  return staffRequest(() => {
-    if (method === "GET" && path === "/api/v1/courts") {
-      return resource(200, mockStaffCourts.filter((court) => !params.status || court.status === params.status));
-    }
-    if (method === "GET" && path === "/api/v1/services") return resource(200, mockBookingServices);
-    if (method === "GET" && path === "/api/v1/bookings") {
-      let items = staffBookingStore.filter((booking) => (!params.status || booking.bookingStatus === params.status)
-        && (!params.courtId || booking.courtId === Number(params.courtId)) && (!params.date || booking.bookingDate === params.date));
-      if (params.page !== undefined || params.size !== undefined) {
-        const page = Number(params.page ?? 0);
-        const size = Number(params.size ?? 20);
-        if (!Number.isSafeInteger(page) || page < 0 || !Number.isSafeInteger(size) || size < 1) {
-          fail(400, "VALIDATION_ERROR", "Tham số phân trang không hợp lệ.");
-        }
-        items = items.slice(page * size, (page + 1) * size);
-      }
-      return resource(200, items.map(bookingSummary));
-    }
-    const match = path.match(/^\/api\/v1\/bookings\/(\d+)(?:\/(confirm|cancel|check-in|no-show|complete|services))?$/);
-    if (!match) fail(501, "MOCK_ENDPOINT_NOT_IMPLEMENTED", "Endpoint này chưa được mock cho panel nhân viên.");
-    const booking = staffBooking(match[1]);
-    const action = match[2];
-    if (method === "GET" && !action) return resource(200, booking);
-    if (method === "POST" && action === "services") {
-      requireEditableServices(booking);
-      const service = mockBookingServices.find((item) => item.serviceId === requestBody?.serviceId && item.status === "ACTIVE");
-      if (!service) fail(400, "VALIDATION_ERROR", "Vui lòng chọn dịch vụ hợp lệ.");
-      const quantity = requestBody?.quantity;
-      if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 99) fail(400, "VALIDATION_ERROR", "Số lượng phải là số nguyên từ 1 đến 99.");
-      const existing = booking.services.find((item) => item.serviceId === service.serviceId);
-      if (existing) {
-        if (existing.quantity + quantity > 99) fail(400, "VALIDATION_ERROR", "Tổng số lượng một dịch vụ không vượt quá 99.");
-        existing.quantity += quantity;
-        existing.subtotal = existing.quantity * existing.priceAtBooking;
-      } else booking.services.push({
-        serviceId: service.serviceId, name: service.name, quantity, priceAtBooking: service.unitPrice, subtotal: quantity * service.unitPrice,
-      });
-      recalculate(booking);
-      return resource(201, { bookingId: booking.bookingId, servicePrice: booking.servicePrice, totalAmount: booking.totalAmount, services: booking.services });
-    }
-    if (method === "PATCH" && action && action !== "services") {
-      requireActivePackage(booking);
-      const target = { confirm: "CONFIRMED", cancel: "CANCELLED", "check-in": "CHECKED_IN", "no-show": "NO_SHOW", complete: "COMPLETED" }[action];
-      if (action !== "cancel" && requestBody !== null) fail(400, "VALIDATION_ERROR", "Thao tác này không có request body.");
-      if (!nextStatuses[booking.bookingStatus]?.includes(target)) fail(409, "BOOKING_INVALID_STATUS", "Không thể chuyển sang trạng thái này.");
-      if (action === "confirm") {
-        if (booking.expireAt && Date.parse(booking.expireAt) <= Date.now()) fail(409, "BOOKING_EXPIRED", "Booking đã hết hạn giữ chỗ.");
-        if (staffBookingStore.some((item) => item !== booking && item.courtId === booking.courtId && item.bookingDate === booking.bookingDate
-          && !["CANCELLED", "NO_SHOW"].includes(item.bookingStatus) && booking.startTime < item.endTime && booking.endTime > item.startTime)) {
-          fail(409, "BOOKING_CONFLICT", "Khung giờ đã có booking khác.");
-        }
-      }
-      if (action === "cancel") {
-        if (booking.paymentStatus === "PAID") fail(409, "BOOKING_ALREADY_PAID", "Booking đã thu tiền cần được xử lý hoàn tiền trước khi hủy.");
-        const reason = requestBody?.reason?.trim();
-        if (!reason || reason.length > 500) fail(400, "VALIDATION_ERROR", "Vui lòng nhập lý do hủy từ 1 đến 500 ký tự.");
-        booking.cancelReason = reason;
-        booking.cancelledAt = new Date().toISOString();
-      }
-      if (action === "complete" && booking.paymentStatus !== "SETTLED") fail(409, "BOOKING_INVALID_STATUS", "Vui lòng xác nhận thu đủ tiền trước khi hoàn thành.");
-      booking.bookingStatus = target;
-      if (["CONFIRMED", "CANCELLED"].includes(target)) booking.expireAt = null;
-      updatePackageStatus(booking);
-      return resource(200, booking);
-    }
-    fail(501, "MOCK_ENDPOINT_NOT_IMPLEMENTED", "Endpoint này chưa được mock cho panel nhân viên.");
-  });
-};
-const contractData = async (method, path, body = null, query = {}) =>
-  (await mockBookingContractRequest({ method, path, body, query })).body;
-export const bookingContractApi = {
-  getBookings: (query = {}) => contractData("GET", "/api/v1/bookings", null, query),
-  getBooking: (id) => contractData("GET", `/api/v1/bookings/${id}`),
-  getCourts: (query = {}) => contractData("GET", "/api/v1/courts", null, query),
-  getServices: () => contractData("GET", "/api/v1/services"),
-  confirm: (id) => contractData("PATCH", `/api/v1/bookings/${id}/confirm`),
-  cancel: (id, body) => contractData("PATCH", `/api/v1/bookings/${id}/cancel`, body),
-  checkIn: (id) => contractData("PATCH", `/api/v1/bookings/${id}/check-in`),
-  noShow: (id) => contractData("PATCH", `/api/v1/bookings/${id}/no-show`),
-  complete: (id) => contractData("PATCH", `/api/v1/bookings/${id}/complete`),
-  addService: (id, body) => contractData("POST", `/api/v1/bookings/${id}/services`, body),
-};
-
 // ===== Booking lẻ thật từ backend (/api/v1/staff/bookings) =====
 const hhmm = (value) => (value ? String(value).slice(0, 5) : "");
 // Mã phương thức thanh toán lưu trong DB -> nhãn tiếng Việt
@@ -346,14 +193,22 @@ export const createRecurringBookingApi = async (payload) => { //BaoDen Them
   return response.data; //BaoDen Them
 }; //BaoDen Them
 
+let staffBookingListRequest;
+const staffBookingOptionsRequests = new Map();
+
 export const bookingApi = {
-  getStaffBookings: async (filters = {}) => {
+  getStaffBookings: () => {
+    if (!staffBookingListRequest) {
+      // Contract danh sách không có phone/email hay liên kết gói. Ghép detail/catalog ở adapter, không giả thêm query params.
+      // Booking lẻ và gói lịch cố định: dữ liệu thật từ backend
+      staffBookingListRequest = Promise.all([staffBookingRealApi.getBookings(), staffRecurringRealApi.getAll()])
+        .then(([singles, packages]) => [...singles.map(realToStaffBooking), ...packages.map(realToPackage)])
+        .finally(() => { staffBookingListRequest = null; });
+    }
+    return staffBookingListRequest;
+  },
+  filterStaffBookings: (items, filters = {}) => {
     const query = { ...filters, courtIds: (filters.courtIds ?? (filters.courtId ? [filters.courtId] : [])).map(String) };
-    if (query.fromDate && query.toDate && query.fromDate > query.toDate) throw new Error("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
-    // Contract danh sách không có phone/email hay liên kết gói. Ghép detail/catalog ở adapter, không giả thêm query params.
-    // Booking lẻ và gói lịch cố định: dữ liệu thật từ backend
-    const [singles, packages] = await Promise.all([staffBookingRealApi.getBookings(), staffRecurringRealApi.getAll()]);
-    const items = [...singles.map(realToStaffBooking), ...packages.map(realToPackage)];
     return items.filter((booking) => normalize(booking.customer.fullName).includes(normalize(query.name))
       && normalizePhone(booking.customer.phone).includes(normalizePhone(query.phone))
       && normalize(booking.customer.email).includes(normalize(query.email))
@@ -367,24 +222,21 @@ export const bookingApi = {
     // Booking lẻ và buổi thuộc gói đều lấy từ backend
     return realToStaffBooking(await staffBookingRealApi.getBooking(id));
   },
-  getStaffBookingOptions: async () => {
-    // Sân, gợi ý khách và danh mục dịch vụ lấy từ backend.
-    const [courtsRes, bookings, services] = await Promise.all([
-      axiosClient.get("/api/v1/courts").then((res) => res.data).catch(() => []),
-      staffBookingRealApi.getBookings().catch(() => []),
-      serviceApi.getAllServices(),
-    ]);
-    const customers = new Map();
-    bookings.forEach((booking) => {
-      const customer = booking.customer;
-      if (customer?.userId && !customers.has(customer.userId)) {
-        customers.set(customer.userId, { id: customer.userId, fullName: customer.fullName ?? "", phone: customer.phoneNumber ?? "", email: customer.email ?? "" });
-      }
-    });
-    return { courts: courtsRes.map((court) => ({ ...court, id: court.id })),
-      services: services.filter((service) => service.status === "ACTIVE").map((service) => ({ ...service, id: service.serviceId })),
-      customers: [...customers.values()],
-    };
+  getStaffBookingOptions: ({ includeCourts = true, includeServices = true } = {}) => {
+    const requestKey = `${includeCourts}:${includeServices}`;
+    if (!staffBookingOptionsRequests.has(requestKey)) {
+      const request = Promise.all([
+        includeCourts ? axiosClient.get("/api/v1/courts").then((res) => res.data).catch(() => []) : Promise.resolve([]),
+        includeServices ? serviceApi.getAllServices() : Promise.resolve([]),
+      ])
+        .then(([courtsRes, services]) => ({
+          courts: courtsRes.map((court) => ({ ...court, id: court.id })),
+          services: services.filter((service) => service.status === "ACTIVE").map((service) => ({ ...service, id: service.serviceId })),
+        }))
+        .finally(() => staffBookingOptionsRequests.delete(requestKey));
+      staffBookingOptionsRequests.set(requestKey, request);
+    }
+    return staffBookingOptionsRequests.get(requestKey);
   },
   updateStaffBookingStatus: async (id, status, input = {}) => {
     // Booking lẻ và buổi trong gói (backend)
