@@ -57,8 +57,7 @@ public class StaffManagementService {
         staff.setRole(Role.STAFF);
         staff.setStatus(UserStatus.ACTIVE);
         staff.setCreatedAt(LocalDateTime.now());
-        // Mật khẩu mặc định khởi tạo là Staff@123
-        staff.setPassword(passwordEncoder.encode("Staff@123"));
+        staff.setPassword(passwordEncoder.encode(request.password()));
         staff.setEmailVerified(true);
 
         User saved = userRepository.save(staff);
