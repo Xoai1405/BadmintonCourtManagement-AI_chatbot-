@@ -4,6 +4,7 @@ import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.smashflow.backend.modules.identity.auth.dto.request.ChangePasswordRequest;
 import com.smashflow.backend.modules.identity.auth.dto.request.ForgotPasswordRequest;
 import com.smashflow.backend.modules.identity.auth.dto.request.LoginRequest;
 import com.smashflow.backend.modules.identity.auth.dto.request.RegisterRequest;
@@ -25,7 +27,10 @@ import com.smashflow.backend.modules.identity.auth.service.AuthService;
 import com.smashflow.backend.modules.identity.auth.service.EmailService;
 import com.smashflow.backend.modules.identity.auth.service.EmailVerificationService;
 import com.smashflow.backend.modules.identity.auth.service.PasswordResetService;
+import com.smashflow.backend.modules.identity.security.userdetails.CustomUserDetails;
 import com.smashflow.backend.modules.identity.auth.service.LoginResult;
+import com.smashflow.backend.modules.identity.auth.service.PasswordChangeService;
+
 import java.time.Duration;
 
 import org.springframework.http.HttpHeaders;
@@ -49,6 +54,7 @@ public class AuthController {
         private final AuthService authSer;
         private final EmailService emailService;
         private final PasswordResetService passwordResetService;
+        private final PasswordChangeService passwordChangeSer;
         @Value("${app.cors.allowed-origin:http://localhost:5173}")
         private String allowedFrontendOrigin;
 
@@ -157,6 +163,22 @@ public class AuthController {
                 return ResponseEntity.ok(Map.of("message",
                                 "Nếu email tồn tại trong hệ thống, chúng tôi đã gửi link đặt lại mật khẩu. "
                                                 + "Link có hiệu lực trong 30 phút."));
+        }
+
+        @PostMapping("/change-password")
+        public ResponseEntity<Void> changePassword(
+                        @AuthenticationPrincipal CustomUserDetails userDetails,
+                        @Valid @RequestBody ChangePasswordRequest request) {
+
+                passwordChangeSer.changePassword(
+                                userDetails.getUserId(),
+                                request);
+
+                return ResponseEntity.noContent()
+                                .header(
+                                                HttpHeaders.SET_COOKIE,
+                                                clearRefreshTokenCookie().toString())
+                                .build();
         }
 
         @PostMapping("/reset-password")

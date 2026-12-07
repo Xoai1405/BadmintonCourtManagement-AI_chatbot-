@@ -41,7 +41,7 @@ function BookingDetail({ id }) {
   useEffect(() => {
     let cancelled = false;
     activeIdRef.current = id;
-    Promise.all([bookingApi.getStaffBookingDetail(id), bookingApi.getStaffBookingOptions()])
+    Promise.all([bookingApi.getStaffBookingDetail(id), bookingApi.getStaffBookingOptions({ includeCourts: false })])
       .then(([detail, options]) => { if (!cancelled) { setBooking(detail); setServices(options.services); } })
       .catch((err) => { if (!cancelled) setLoadError({ id, message: err.message }); });
     return () => { cancelled = true; activeIdRef.current = null; };

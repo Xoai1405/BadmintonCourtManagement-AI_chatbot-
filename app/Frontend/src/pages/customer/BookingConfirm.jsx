@@ -1,27 +1,33 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   AlertCircle,
   ArrowLeft,
   Banknote,
   CalendarClock,
-  CheckCircle2,
-  Clock,
   LayoutGrid,
   MessageCircle,
 } from "lucide-react";
 
 import { bookingApi } from "../../api/bookingApi";
+import AuthRequiredModal from "../../components/auth/AuthRequiredModal";
+import { useAuth } from "../../hooks/useAuth";
 import { getCourtTypeLabel } from "../../utils/CourtUtils";
+import {
+  clearPendingBooking,
+  loadPendingBooking,
+  savePendingBooking,
+} from "../../utils/pendingBookingStorage";
 
 export default function BookingConfirm() {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
 
-  // Dữ liệu chỉ tồn tại khi điều hướng từ CourtDetail.
-  // Nếu refresh/truy cập trực tiếp URL, state sẽ mất và quay lại chọn giờ.
-  const bookingData = location.state;
+  // Ưu tiên state điều hướng từ CourtDetail; fallback sang sessionStorage
+  // khi khách vừa hoàn tất đăng ký / xác thực email / đăng nhập quay lại.
+  const [bookingData] = useState(() => location.state ?? loadPendingBooking(id));
 
   const courtId = Number(bookingData?.courtId);
   const bookingDate = bookingData?.bookingDate;
@@ -35,6 +41,7 @@ export default function BookingConfirm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
   const [bookingResult, setBookingResult] = useState(null);
   useEffect(() => {
     if (!hasValidBookingData) {
@@ -73,7 +80,7 @@ export default function BookingConfirm() {
 
   // Gọi backend để tạo Booking.
   // axiosClient tự gửi Bearer token qua interceptor.
-  const handleConfirmBooking = async () => {
+  const submitBooking = async () => {
     try {
       setIsSubmitting(true);
       setSubmitError("");
@@ -85,6 +92,7 @@ export default function BookingConfirm() {
         endTime,
       });
 
+      clearPendingBooking();
       // bookingResult là dữ liệu thật backend trả về:
       // bookingCode, totalAmount, expireAt, PENDING...
       setBookingResult(booking);
@@ -97,6 +105,41 @@ export default function BookingConfirm() {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleConfirmBooking = async () => {
+    if (!isAuthenticated) {
+      savePendingBooking({
+        courtId,
+        bookingDate,
+        startTime,
+        endTime,
+        court,
+        selectedSlots,
+        previewTotalPrice,
+      });
+      setShowAuthModal(true);
+      return;
+    }
+
+    await submitBooking();
+  };
+
+  const handleAuthSuccess = async (loggedInUser) => {
+    setShowAuthModal(false);
+
+    if (loggedInUser?.role && loggedInUser.role !== "CUSTOMER") {
+      clearPendingBooking();
+      navigate("/", { replace: true });
+      return;
+    }
+
+    await submitBooking();
+  };
+
+  const handleCancelBooking = () => {
+    clearPendingBooking();
+    navigate(`/customer/courts/${courtId}`);
   };
 
   // Sau khi backend tạo booking, giá backend tính là giá chính thức.
@@ -227,7 +270,7 @@ export default function BookingConfirm() {
           <div className="flex justify-end gap-3 mt-8">
             <button
               type="button"
-              onClick={() => navigate(`/customer/courts/${courtId}`)}
+              onClick={handleCancelBooking}
               disabled={isSubmitting}
               className="px-8 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-lg text-sm font-semibold hover:bg-gray-50 transition-colors disabled:opacity-50"
             >
@@ -250,75 +293,32 @@ export default function BookingConfirm() {
         <MessageCircle size={28} />
       </button>
 
+      <AuthRequiredModal
+        open={showAuthModal}
+        onClose={() => setShowAuthModal(false)}
+        onSuccess={handleAuthSuccess}
+      />
+
       {showSuccessModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 backdrop-blur-sm px-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-[460px] p-8 text-center">
-            <div className="w-16 h-16 bg-[#00C475] text-white rounded-full flex items-center justify-center mx-auto mb-5 shadow-sm">
-              <CheckCircle2 size={36} strokeWidth={2.5} />
-            </div>
-
-            <h2 className="text-xl font-bold text-gray-800 mb-3">
-              Gửi yêu cầu đặt sân thành công
-            </h2>
-
-            <span className="inline-block bg-orange-50 text-orange-500 border border-orange-100 px-4 py-1 rounded-full text-[13px] font-semibold mb-8">
-              Đang giữ chỗ
-            </span>
-
-            <div className="space-y-4 text-sm mb-8">
-              <div className="flex justify-between items-center">
-                <span className="text-gray-500">Mã booking</span>
-                <span className="font-bold text-gray-800">
-                  {bookingResult?.bookingCode}
-                </span>
-              </div>
-
-              <div className="flex justify-between items-center">
-                <span className="text-gray-500">Sân</span>
-                <span className="font-bold text-gray-800">{court.name}</span>
-              </div>
-
-              <div className="flex justify-between items-center">
-                <span className="text-gray-500">Thời gian</span>
-                <span className="font-bold text-gray-800">
-                  {bookingDate} · {startTime} - {endTime}
-                </span>
-              </div>
-
-              <div className="flex justify-between items-center pt-2">
-                <span className="text-gray-500">Tổng tiền</span>
-                <span className="font-bold text-[#00C475] text-base">
-                  {confirmedTotal.toLocaleString("vi-VN")}đ
-                </span>
-              </div>
-            </div>
-
-            <div className="bg-orange-50 border border-orange-100 rounded-lg p-3.5 mb-8 flex items-start gap-3 text-left">
-              <Clock size={18} className="text-orange-500 shrink-0 mt-0.5" />
-
-              <p className="text-[13px] text-orange-600/90 leading-relaxed">
-                Đơn đặt sân đang được giữ chỗ trong 10 phút. Vui lòng hoàn tất
-                thanh toán trước thời điểm hết hạn.
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-3">
-              <Link
-                to="/customer/bookings"
-                className="w-full py-3 bg-[#00C475] text-white rounded-lg text-sm font-semibold hover:bg-[#00B068] transition-colors"
-              >
-                Xem booking của tôi
-              </Link>
-
-              <Link
-                to="/customer/courts"
-                className="w-full py-3 border border-gray-200 text-gray-600 rounded-lg text-sm font-semibold hover:bg-gray-50 transition-colors"
-              >
-                Về danh sách sân
-              </Link>
-            </div>
-          </div>
-        </div>
+        <BookingSuccessModal
+          title="Gửi yêu cầu đặt sân thành công"
+          rows={[
+            { label: "Mã booking", value: bookingResult?.bookingCode },
+            { label: "Sân", value: court.name },
+            { label: "Thời gian", value: `${bookingDate} · ${startTime} - ${endTime}` },
+          ]}
+          totalLabel="Tổng tiền"
+          totalText={`${confirmedTotal.toLocaleString("vi-VN")}đ`}
+          payment={bookingResult?.id ? {
+            id: bookingResult.id,
+            code: bookingResult.bookingCode,
+            total: `${confirmedTotal.toLocaleString("vi-VN")}đ`,
+            label: "booking",
+          } : null}
+          onConfirmPayment={(data) => bookingApi.markMyBookingPaymentSubmitted(data.id)}
+          detailPath={bookingResult?.id ? `/customer/bookings/${bookingResult.id}` : "/customer/bookings"}
+          onClose={() => setShowSuccessModal(false)}
+        />
       )}
     </div>
   );

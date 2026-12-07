@@ -22,8 +22,10 @@ public interface RecurringBookingRepository extends JpaRepository<RecurringBooki
     @EntityGraph(attributePaths = { "bookings" })
     Optional<RecurringBooking> findWithBookingsById(Long id);
 
-    // Danh sách tất cả gói cho nhân viên, mới nhất trước
-    List<RecurringBooking> findAllByOrderByCreatedAtDesc();
+    // Nạp trước các buổi để tránh truy vấn riêng cho từng gói trong màn tra cứu.
+    @EntityGraph(attributePaths = { "bookings", "customer", "court", "bookings.paidByStaff" })
+    @Query("select distinct r from RecurringBooking r order by r.createdAt desc")
+    List<RecurringBooking> findAllForStaffLookup();
 
     // Khóa dòng gói khi nhân viên xác nhận / hủy để tránh thao tác đồng thời
     @Lock(LockModeType.PESSIMISTIC_WRITE)
