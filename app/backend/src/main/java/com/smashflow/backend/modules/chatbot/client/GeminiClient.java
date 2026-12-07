@@ -13,6 +13,7 @@ import com.smashflow.backend.modules.chatbot.config.GeminiProperties;
 import com.smashflow.backend.modules.chatbot.dto.GeminiChatRequest;
 import com.smashflow.backend.modules.chatbot.dto.GeminiChatResponse;
 import com.smashflow.backend.modules.chatbot.exception.GeminiApiException;
+import com.smashflow.backend.modules.chatbot.prompt.ChatbotSystemPrompt;
 
 import java.util.List;
 
@@ -39,13 +40,23 @@ public class GeminiClient {
 
         // 1. Tạo request gửi đến Gemini
         GeminiChatRequest request = new GeminiChatRequest(
+
+                // 1. System Instruction
+                new GeminiChatRequest.SystemInstruction(
+                        List.of(
+                                new GeminiChatRequest.Part(
+                                        ChatbotSystemPrompt.TEXT))),
+
+                // 2. User Message
                 List.of(
                         new GeminiChatRequest.Content(
                                 "user",
                                 List.of(
                                         new GeminiChatRequest.Part(prompt)))),
+
+                // 3. Generation Config
                 new GeminiChatRequest.GenerationConfig(
-                        0.7,
+                        0.4,
                         512));
 
         try {
