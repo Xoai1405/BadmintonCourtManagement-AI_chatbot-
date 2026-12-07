@@ -7,10 +7,12 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
-
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.smashflow.backend.modules.chatbot.config.GeminiProperties;
 import com.smashflow.backend.modules.chatbot.dto.GeminiChatRequest;
 import com.smashflow.backend.modules.chatbot.dto.GeminiChatResponse;
+import com.smashflow.backend.modules.chatbot.exception.GeminiApiException;
 
 import java.util.List;
 
@@ -19,6 +21,7 @@ public class GeminiClient {
 
     private final RestClient geminiRestClient;
     private final GeminiProperties properties;
+    private static final Logger log = LoggerFactory.getLogger(GeminiClient.class);
 
     public GeminiClient(
             @Qualifier("geminiRestClient") RestClient geminiRestClient,
@@ -74,15 +77,24 @@ public class GeminiClient {
 
         } catch (RestClientResponseException ex) {
 
-            throw new IllegalStateException(
-                    "Gemini API returned HTTP "
-                            + ex.getStatusCode().value()
-                            + ": " + ex.getResponseBodyAsString(),
+            log.error(
+                    "Gemini API returned HTTP {}: {}",
+                    ex.getStatusCode().value(),
+                    ex.getResponseBodyAsString(),
+                    ex);
+
+            throw new GeminiApiException(
+                    "Gemini API request failed",
                     ex);
 
         } catch (RestClientException ex) {
 
-            throw new IllegalStateException(
+            log.error(
+                    "Cannot connect to Gemini API: {}",
+                    ex.getMessage(),
+                    ex);
+
+            throw new GeminiApiException(
                     "Cannot connect to Gemini API",
                     ex);
         }
