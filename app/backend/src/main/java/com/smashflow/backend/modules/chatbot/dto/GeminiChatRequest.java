@@ -7,7 +7,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 public record GeminiChatRequest(
 
-        @JsonProperty("system_instruction") SystemInstruction systemInstruction,
+        @JsonProperty("systemInstruction") SystemInstruction systemInstruction,
 
         List<Content> contents,
 

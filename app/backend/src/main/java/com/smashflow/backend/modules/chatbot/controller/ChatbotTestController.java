@@ -12,17 +12,14 @@ import com.smashflow.backend.modules.chatbot.dto.response.ChatbotTestResponse;
 import com.smashflow.backend.modules.chatbot.service.ChatbotTestService;
 
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/api/v1/chatbot")
+@RequiredArgsConstructor
 public class ChatbotTestController {
 
     private final ChatbotTestService chatbotTestService;
-
-    public ChatbotTestController(
-            ChatbotTestService chatbotTestService) {
-        this.chatbotTestService = chatbotTestService;
-    }
 
     @PostMapping("/test")
     public ResponseEntity<ChatbotTestResponse> testChat(

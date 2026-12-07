@@ -31,33 +31,34 @@ public class GeminiClient {
         this.properties = properties;
     }
 
-    public String generateText(String prompt) {
+    public String generateText(String prompt, String systemInstruction) {
 
         if (!StringUtils.hasText(prompt)) {
             throw new IllegalArgumentException(
                     "Prompt must not be empty");
         }
+        if (!StringUtils.hasText(systemInstruction)) {
+            throw new IllegalArgumentException(
+                    "System instruction must not be empty");
+        }
 
         // 1. Tạo request gửi đến Gemini
         GeminiChatRequest request = new GeminiChatRequest(
 
-                // 1. System Instruction
                 new GeminiChatRequest.SystemInstruction(
                         List.of(
                                 new GeminiChatRequest.Part(
-                                        ChatbotSystemPrompt.TEXT))),
+                                        systemInstruction))),
 
-                // 2. User Message
                 List.of(
                         new GeminiChatRequest.Content(
                                 "user",
                                 List.of(
                                         new GeminiChatRequest.Part(prompt)))),
 
-                // 3. Generation Config
                 new GeminiChatRequest.GenerationConfig(
                         0.4,
-                        512));
+                        1024));
 
         try {
 
