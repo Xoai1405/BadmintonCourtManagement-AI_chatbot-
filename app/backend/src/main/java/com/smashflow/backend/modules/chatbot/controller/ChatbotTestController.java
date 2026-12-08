@@ -9,7 +9,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.smashflow.backend.modules.chatbot.dto.request.ChatbotTestRequest;
 import com.smashflow.backend.modules.chatbot.dto.response.ChatbotTestResponse;
-import com.smashflow.backend.modules.chatbot.service.ChatbotTestService;
+import com.smashflow.backend.modules.chatbot.service.ChatbotService;
+import com.smashflow.backend.modules.chatbot.dto.response.ChatbotToolTestResponse;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +20,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ChatbotTestController {
 
-    private final ChatbotTestService chatbotTestService;
+    private final ChatbotService chatbotTestService;
 
     @PostMapping("/test")
     public ResponseEntity<ChatbotTestResponse> testChat(
@@ -32,4 +33,24 @@ public class ChatbotTestController {
         return ResponseEntity.ok(
                 new ChatbotTestResponse(reply));
     }
+
+    @PostMapping("/tools/test")
+    public ResponseEntity<ChatbotToolTestResponse> testFunctionCalling(
+            @Valid @RequestBody ChatbotTestRequest request) {
+
+        ChatbotToolTestResponse response = chatbotTestService.testFunctionCalling(
+                request.message(),
+                request.history());
+
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/tools/execute")
+    public String executeTools(
+            @Valid @RequestBody ChatbotTestRequest request) {
+        return chatbotTestService.chatWithTools(
+                request.message(),
+                request.history());
+    }
+
 }
