@@ -26,7 +26,8 @@ public class ChatbotTestController {
             @Valid @RequestBody ChatbotTestRequest request) {
 
         String reply = chatbotTestService.chat(
-                request.message());
+                request.message(),
+                request.history());
 
         return ResponseEntity.ok(
                 new ChatbotTestResponse(reply));
