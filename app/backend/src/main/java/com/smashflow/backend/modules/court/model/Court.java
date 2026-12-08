@@ -16,6 +16,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "courts")
 @Getter
@@ -44,4 +46,34 @@ public class Court {
     @Enumerated(EnumType.STRING)
     CourtStatus status;
 
+    @Column(name = "status_start_at")
+    private LocalDateTime statusStartAt;
+
+    @Column(name = "status_end_at")
+    private LocalDateTime statusEndAt;
+
+    @Column(name = "indefinite_closure", nullable = false)
+    private boolean indefiniteClosure = false;
+
+    @Column(name = "status_reason", length = 500)
+    private String statusReason;
+
+
+
+    public boolean isBlockedBetween(LocalDateTime start, LocalDateTime end) {
+        if (status == null || status == CourtStatus.ACTIVE) {
+            return false;
+        }
+        if (statusStartAt == null) {
+            return true;
+        }
+        if (status == CourtStatus.CLOSED && indefiniteClosure) {
+            return end.isAfter(statusStartAt);
+        }
+        if (statusEndAt == null) {
+            return end.isAfter(statusStartAt);
+        }
+        // Hai khoảng [start, end) và [statusStartAt, statusEndAt) giao nhau
+        return start.isBefore(statusEndAt) && end.isAfter(statusStartAt);
+    }
 }

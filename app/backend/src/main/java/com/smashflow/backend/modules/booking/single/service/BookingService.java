@@ -325,6 +325,12 @@ public class BookingService {
                 validateBookingRequest(new CreateBookingRequest(booking.getCourt().getId(), request.bookingDate(), request.startTime(), request.endTime()),
                                 LocalDateTime.of(request.bookingDate(), request.startTime()), businessConfig);
 
+                if (booking.getCourt().isBlockedBetween(
+                        LocalDateTime.of(request.bookingDate(), request.startTime()),
+                        LocalDateTime.of(request.bookingDate(), request.endTime()))) {
+                        throw new IllegalArgumentException("Sân đang bảo trì hoặc ngưng hoạt động trong khung giờ mới");
+                }
+
                 boolean hasConflict = bookingRepo.existsOverlapExcluding(booking.getCourt().getId(), request.bookingDate(),
                                 request.startTime(), request.endTime(), booking.getId(),
                                 List.of(BookingStatus.PENDING, BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN));
@@ -528,9 +534,8 @@ public class BookingService {
                                 bookingStart,
                                 businessConfig);
 
-                if (court.getStatus() != CourtStatus.ACTIVE) {
-                        throw new IllegalArgumentException(
-                                        "Sân hiện không hoạt động");
+                if (court.isBlockedBetween(bookingStart, LocalDateTime.of(request.bookingDate(), request.endTime()))) {
+                        throw new IllegalArgumentException("Sân đang bảo trì hoặc ngưng hoạt động trong khung giờ này");
                 }
 
                 if (customer.getStatus() != UserStatus.ACTIVE) {
@@ -664,9 +669,10 @@ public class BookingService {
                                 .orElseThrow(() -> new ResourceNotFoundException(
                                                 "Không tìm thấy sân"));
 
-                if (court.getStatus() != CourtStatus.ACTIVE) {
-                        throw new IllegalArgumentException(
-                                        "Sân hiện không hoạt động");
+                if (court.isBlockedBetween(
+                        LocalDateTime.of(request.bookingDate(), request.startTime()),
+                        LocalDateTime.of(request.bookingDate(), request.endTime()))) {
+                        throw new IllegalArgumentException("Sân đang bảo trì hoặc ngưng hoạt động trong khung giờ này");
                 }
 
                 BusinessHourConfig businessConfig = businessHourConfigRepo.findById((short) 1)
