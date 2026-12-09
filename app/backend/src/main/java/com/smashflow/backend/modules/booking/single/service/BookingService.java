@@ -1,10 +1,7 @@
 package com.smashflow.backend.modules.booking.single.service;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.ZoneId;
-import java.time.Duration;
+import java.time.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -38,6 +35,7 @@ import com.smashflow.backend.modules.identity.user.model.enums.Role;
 import com.smashflow.backend.modules.identity.user.model.enums.UserStatus;
 import com.smashflow.backend.modules.identity.user.repository.UserRepository;
 import com.smashflow.backend.modules.pricing.service.PricingService;
+import com.smashflow.backend.modules.booking.notification.BookingNotificationService;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -53,6 +51,7 @@ public class BookingService {
         private final PricingService pricingService;
         private final RecurringBookingRepository recurringBookingRepo;
         private final BookingServiceRepository bookingServiceRepo;
+        private final BookingNotificationService notificationService;
 
         public List<BookingResponse> getBooking(Long customerId) {
                 userRepo.findById(customerId)
@@ -293,6 +292,7 @@ public class BookingService {
                 booking.setExpireAt(null);
                 Booking saved = bookingRepo.save(booking);
                 updatePackageCompletion(saved);
+                notificationService.sendBookingCancelledByStaff(saved);
                 return toStaffResponse(saved);
         }
 
@@ -325,15 +325,28 @@ public class BookingService {
                 validateBookingRequest(new CreateBookingRequest(booking.getCourt().getId(), request.bookingDate(), request.startTime(), request.endTime()),
                                 LocalDateTime.of(request.bookingDate(), request.startTime()), businessConfig);
 
+                if (booking.getCourt().isBlockedBetween(
+                        LocalDateTime.of(request.bookingDate(), request.startTime()),
+                        LocalDateTime.of(request.bookingDate(), request.endTime()))) {
+                        throw new IllegalArgumentException("Sân đang bảo trì hoặc ngưng hoạt động trong khung giờ mới");
+                }
+
                 boolean hasConflict = bookingRepo.existsOverlapExcluding(booking.getCourt().getId(), request.bookingDate(),
                                 request.startTime(), request.endTime(), booking.getId(),
                                 List.of(BookingStatus.PENDING, BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN));
                 if (hasConflict) throw new BookingConflictException("Khung giờ mới đã có booking khác");
 
+                LocalDate oldDate = booking.getBookingDate();
+                LocalTime oldStartTime = booking.getStartTime();
+                LocalTime oldEndTime = booking.getEndTime();
+
                 booking.setBookingDate(request.bookingDate());
                 booking.setStartTime(request.startTime());
                 booking.setEndTime(request.endTime());
-                return toStaffResponse(bookingRepo.save(booking));
+
+                Booking saved = bookingRepo.save(booking);
+                notificationService.sendBookingRescheduledByStaff(saved, oldDate, oldStartTime, oldEndTime);
+                return toStaffResponse(saved);
         }
 
         /**
@@ -521,9 +534,8 @@ public class BookingService {
                                 bookingStart,
                                 businessConfig);
 
-                if (court.getStatus() != CourtStatus.ACTIVE) {
-                        throw new IllegalArgumentException(
-                                        "Sân hiện không hoạt động");
+                if (court.isBlockedBetween(bookingStart, LocalDateTime.of(request.bookingDate(), request.endTime()))) {
+                        throw new IllegalArgumentException("Sân đang bảo trì hoặc ngưng hoạt động trong khung giờ này");
                 }
 
                 if (customer.getStatus() != UserStatus.ACTIVE) {
@@ -657,9 +669,10 @@ public class BookingService {
                                 .orElseThrow(() -> new ResourceNotFoundException(
                                                 "Không tìm thấy sân"));
 
-                if (court.getStatus() != CourtStatus.ACTIVE) {
-                        throw new IllegalArgumentException(
-                                        "Sân hiện không hoạt động");
+                if (court.isBlockedBetween(
+                        LocalDateTime.of(request.bookingDate(), request.startTime()),
+                        LocalDateTime.of(request.bookingDate(), request.endTime()))) {
+                        throw new IllegalArgumentException("Sân đang bảo trì hoặc ngưng hoạt động trong khung giờ này");
                 }
 
                 BusinessHourConfig businessConfig = businessHourConfigRepo.findById((short) 1)

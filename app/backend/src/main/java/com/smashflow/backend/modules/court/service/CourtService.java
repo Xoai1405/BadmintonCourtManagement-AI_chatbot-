@@ -28,6 +28,8 @@ import com.smashflow.backend.modules.pricing.model.PriceConfig;
 import com.smashflow.backend.modules.pricing.repository.PriceConfigRepository;
 import com.smashflow.backend.modules.pricing.service.PricingService;
 import com.smashflow.backend.modules.pricing.service.PricingService.SlotPrice;
+import com.smashflow.backend.modules.booking.notification.BookingNotificationService;
+import com.smashflow.backend.modules.court.model.enums.CourtStatus;
 
 import jakarta.transaction.Transactional;
 
@@ -45,6 +47,7 @@ public class CourtService {
         private final BookingRepository bookingRepo;
         private final PricingService pricingService;
         private final SupabaseStorageService supabaseStorageService;
+        private final BookingNotificationService notificationService;
 
         public List<CourtResponse> getAllCourts() {
                 List<Court> courts = courtRepo.findAll();
@@ -118,12 +121,16 @@ public class CourtService {
                                         currentSlotStart,
                                         slotEnd);
 
+                        boolean isBlockedByCourt = court.isBlockedBetween(
+                                LocalDateTime.of(date, currentSlotStart),
+                                LocalDateTime.of(date, slotEnd));
+
                         // Xác định trạng thái slot
                         SlotStatus status;
 
                         if (isPast) {
                                 status = SlotStatus.PAST;
-                        } else if (isBooked) {
+                        } else if (isBooked || isBlockedByCourt) {
                                 status = SlotStatus.BOOKED;
                         } else {
                                 status = SlotStatus.AVAILABLE;
@@ -159,14 +166,18 @@ public class CourtService {
                         PriceConfig priceConfig) {
 
                 return new CourtResponse(
-                                court.getId(),
-                                court.getName(),
-                                court.getCourtType(),
-                                court.getImageUrl(),
-                                court.getDescription(),
-                                court.getStatus(),
-                                priceConfig.getPriceNormalHour(),
-                                priceConfig.getPricePeakHour());
+                        court.getId(),
+                        court.getName(),
+                        court.getCourtType(),
+                        court.getImageUrl(),
+                        court.getDescription(),
+                        court.getStatus(),
+                        priceConfig.getPriceNormalHour(),
+                        priceConfig.getPricePeakHour(),
+                        court.getStatusStartAt(),
+                        court.getStatusEndAt(),
+                        court.isIndefiniteClosure(),
+                        court.getStatusReason());
         }
 
         public CourtResponse createCourt(CreateCourtRequest request) {
@@ -185,20 +196,88 @@ public class CourtService {
                 return toCourtResponse(court, priceConfig);
         }
 
+        @Transactional
         public CourtResponse updateCourt(UpdateCourtRequest request) {
-
                 Court court = courtRepo.findById(request.courtId())
-                                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sân"));
+                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sân"));
 
                 if (courtRepo.existsByNameAndIdNot(request.name(), request.courtId())) {
                         throw new IllegalArgumentException("Tên sân đã được sử dụng");
                 }
+
                 court.setName(request.name());
                 court.setCourtType(request.courtType());
                 court.setDescription(request.description());
                 court.setStatus(request.status());
 
+                if (request.status() == CourtStatus.ACTIVE) {
+                        court.setStatusStartAt(null);
+                        court.setStatusEndAt(null);
+                        court.setIndefiniteClosure(false);
+                        court.setStatusReason(null);
+                } else {
+                        if (request.statusStartAt() == null) {
+                                throw new IllegalArgumentException("Vui lòng chọn thời gian bắt đầu bảo trì/đóng sân");
+                        }
+                        boolean indefinite = request.status() == CourtStatus.CLOSED
+                                && Boolean.TRUE.equals(request.indefiniteClosure());
+
+                        if (!indefinite) {
+                                if (request.statusEndAt() == null || !request.statusEndAt().isAfter(request.statusStartAt())) {
+                                        throw new IllegalArgumentException("Thời gian kết thúc phải sau thời gian bắt đầu");
+                                }
+                                court.setStatusEndAt(request.statusEndAt());
+                        } else {
+                                court.setStatusEndAt(null);
+                        }
+
+                        court.setStatusStartAt(request.statusStartAt());
+                        court.setIndefiniteClosure(indefinite);
+                        court.setStatusReason(
+                                request.statusReason() != null && !request.statusReason().isBlank()
+                                        ? request.statusReason().trim()
+                                        : null);
+                }
+
                 court = courtRepo.save(court);
+
+                // Tự động CANCELLED các booking PENDING / CONFIRMED bị ảnh hưởng và gửi mail
+                if (court.getStatus() == CourtStatus.MAINTENANCE || court.getStatus() == CourtStatus.CLOSED) {
+                        List<Booking> candidates = bookingRepo.findByCourt_IdAndBookingDateGreaterThanEqualAndBookingStatusIn(
+                                court.getId(),
+                                court.getStatusStartAt().toLocalDate(),
+                                List.of(BookingStatus.PENDING, BookingStatus.CONFIRMED));
+
+                        Court finalCourt = court;
+                        List<Booking> affected = candidates.stream()
+                                .filter(b -> finalCourt.isBlockedBetween(
+                                        LocalDateTime.of(b.getBookingDate(), b.getStartTime()),
+                                        LocalDateTime.of(b.getBookingDate(), b.getEndTime())))
+                                .toList();
+
+                        if (!affected.isEmpty()) {
+                                LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+                                String prefix = court.getStatus() == CourtStatus.CLOSED ? "Đóng sân" : "Bảo trì sân";
+                                String cancelReason = court.getStatusReason() != null
+                                        ? prefix + ": " + court.getStatusReason()
+                                        : prefix;
+
+                                for (Booking b : affected) {
+                                        b.setBookingStatus(BookingStatus.CANCELLED);
+                                        b.setCancelledAt(now);
+                                        b.setCancelReason(cancelReason);
+                                        b.setExpireAt(null);
+                                }
+                                bookingRepo.saveAll(affected);
+
+                                notificationService.sendCourtIncidentEmails(
+                                        court,
+                                        affected,
+                                        court.getStatus() == CourtStatus.CLOSED,
+                                        court.getStatusReason());
+                        }
+                }
+
                 PriceConfig priceConfig = getPriceConfig(court);
                 return toCourtResponse(court, priceConfig);
         }

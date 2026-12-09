@@ -21,6 +21,7 @@ import com.smashflow.backend.modules.booking.single.model.enums.PaymentStatus;
 import com.smashflow.backend.modules.booking.single.repository.BookingRepository;
 import com.smashflow.backend.modules.identity.user.model.User;
 import com.smashflow.backend.modules.identity.user.repository.UserRepository;
+import com.smashflow.backend.modules.booking.notification.BookingNotificationService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -45,6 +46,7 @@ public class RecurringBookingManagementService {
         private final RecurringBookingRepository recurringBookingRepo;
         private final BookingRepository bookingRepo;
         private final UserRepository userRepo;
+        private final BookingNotificationService notificationService;
 
         // ===================== KHÁCH HÀNG =====================
 
@@ -218,6 +220,7 @@ public class RecurringBookingManagementService {
                 recurring.setCancelReason(trimmedReason);
                 recurring.setCancelledAt(now);
                 recurringBookingRepo.save(recurring);
+                notificationService.sendRecurringBookingCancelledByStaff(recurring, toCancel);
 
                 return toResponse(recurring, true);
         }

@@ -43,6 +43,11 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             LocalDate bookingDate,
             Collection<BookingStatus> bookingStatuses);
 
+    List<Booking> findByCourt_IdAndBookingDateGreaterThanEqualAndBookingStatusIn(
+            Long courtId,
+            LocalDate startDate,
+            Collection<BookingStatus> bookingStatuses);
+
     List<Booking> findAllBookingsByCustomerId(Long customerId);
 
     // Booking lẻ của khách (không gồm các buổi thuộc gói lịch cố định)
