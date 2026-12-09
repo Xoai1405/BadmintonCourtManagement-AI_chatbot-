@@ -1,7 +1,12 @@
 
 package com.smashflow.backend.modules.chatbot.service;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -13,7 +18,8 @@ import com.smashflow.backend.modules.chatbot.dto.GeminiChatRequest;
 import com.smashflow.backend.modules.chatbot.dto.GeminiChatResponse;
 import com.smashflow.backend.modules.chatbot.dto.GeminiChatResponse.FunctionCall;
 import com.smashflow.backend.modules.chatbot.dto.request.ChatHistoryMessage;
-import com.smashflow.backend.modules.chatbot.dto.response.ChatbotTestResponse;
+import com.smashflow.backend.modules.chatbot.dto.response.ChatbotCourtCardResponse;
+import com.smashflow.backend.modules.chatbot.dto.response.ChatbotResponse;
 import com.smashflow.backend.modules.chatbot.dto.response.ChatbotToolTestResponse;
 import com.smashflow.backend.modules.chatbot.exception.GeminiApiException;
 import com.smashflow.backend.modules.chatbot.knowledge.FaqKnowledgeBase;
@@ -37,6 +43,7 @@ public class ChatbotService {
          * Bao gồm System Prompt và FAQ Knowledge đã xác thực.
          */
         private String buildSystemInstruction() {
+
                 String formattingRules = """
                                 # RESPONSE FORMATTING
 
@@ -114,10 +121,15 @@ public class ChatbotService {
          *
          * Gemini có thể yêu cầu backend thực thi một hoặc nhiều function.
          * Backend gửi kết quả trở lại Gemini để tạo câu trả lời cuối cùng.
+         *
+         * Đồng thời thu thập dữ liệu sân để frontend hiển thị Court Cards.
          */
-        public String chatWithTools(
+        public ChatbotResponse chatWithTools(
                         String message,
                         List<ChatHistoryMessage> history) {
+
+                // Lưu dữ liệu sân theo ID, tránh trùng lặp.
+                Map<Long, ChatbotCourtCardResponse> courtCards = new LinkedHashMap<>();
 
                 String systemInstruction = buildSystemInstruction();
 
@@ -129,7 +141,8 @@ public class ChatbotService {
 
                                 contents.add(new GeminiChatRequest.Content(
                                                 item.role().toLowerCase(Locale.ROOT),
-                                                List.of(new GeminiChatRequest.Part(item.content()))));
+                                                List.of(
+                                                                new GeminiChatRequest.Part(item.content()))));
                         }
                 }
 
@@ -160,7 +173,7 @@ public class ChatbotService {
                         // Lấy nội dung phản hồi từ model.
                         GeminiChatResponse.Content modelContent = response.candidates().get(0).content();
 
-                        // Giữ nguyên functionCall và thoughtSignature.
+                        // Giữ lại functionCall và thoughtSignature.
                         contents.add(convertModelContent(modelContent));
 
                         // Chuẩn bị danh sách Function Response.
@@ -180,8 +193,7 @@ public class ChatbotService {
 
                                 } catch (IllegalArgumentException ex) {
 
-                                        // Chỉ trả lỗi tham số/nghiệp vụ có thể xử lý
-                                        // về cho Gemini.
+                                        // Trả lỗi tham số/nghiệp vụ có thể xử lý về Gemini.
                                         String errorMessage = ex.getMessage();
 
                                         if (errorMessage == null || errorMessage.isBlank()) {
@@ -193,7 +205,14 @@ public class ChatbotService {
                                                         "message", errorMessage);
                                 }
 
-                                // Đóng gói kết quả theo chuẩn Gemini Function Response.
+                                // Thu thập dữ liệu sân từ kết quả backend.
+                                collectCourtCards(
+                                                functionCall.name(),
+                                                functionCall.args(),
+                                                toolResult,
+                                                courtCards);
+
+                                // Đóng gói Function Response.
                                 functionResponseParts.add(
                                                 new GeminiChatRequest.Part(
                                                                 null,
@@ -204,7 +223,7 @@ public class ChatbotService {
                                                                 null));
                         }
 
-                        // Gửi các Function Response trở lại Gemini.
+                        // Gửi Function Response trở lại Gemini.
                         contents.add(new GeminiChatRequest.Content(
                                         "user",
                                         functionResponseParts));
@@ -217,31 +236,32 @@ public class ChatbotService {
                         toolRounds++;
                 }
 
-                // 6. Nếu Gemini tiếp tục yêu cầu gọi Tool sau 3 vòng,
-                // dừng để tránh vòng lặp không giới hạn.
+                // 6. Kiểm tra giới hạn vòng gọi Tool.
                 if (response.hasFunctionCalls()) {
 
-                        return "Mình chưa thể hoàn tất yêu cầu này. "
-                                        + "Bạn thử hỏi lại với thông tin cụ thể hơn nhé.";
+                        return new ChatbotResponse(
+                                        "Mình chưa thể hoàn tất yêu cầu này. "
+                                                        + "Bạn thử hỏi lại với thông tin cụ thể hơn nhé.",
+                                        List.copyOf(courtCards.values()));
                 }
 
                 // 7. Lấy câu trả lời cuối cùng từ Gemini.
                 String reply = response.extractText();
 
                 if (reply == null || reply.isBlank()) {
-
                         throw new GeminiApiException(
                                         "Gemini không trả về câu trả lời.");
                 }
 
-                return reply;
+                // Trả về cả câu trả lời và danh sách sân.
+                return new ChatbotResponse(
+                                reply,
+                                List.copyOf(courtCards.values()));
         }
 
         /**
          * Chuyển đổi nội dung Model Response sang Request Content.
-         *
-         * Cần giữ nguyên thoughtSignature nếu Gemini trả về,
-         * đặc biệt trong quá trình Function Calling.
+         * Giữ nguyên thoughtSignature nếu Gemini trả về.
          */
         private GeminiChatRequest.Content convertModelContent(
                         GeminiChatResponse.Content modelContent) {
@@ -285,5 +305,202 @@ public class ChatbotService {
                 return new GeminiChatRequest.Content(
                                 "model",
                                 parts);
+        }
+
+        /**
+         * Thu thập dữ liệu sân từ kết quả Function.
+         */
+        private void collectCourtCards(
+                        String functionName,
+                        Map<String, Object> functionArgs,
+                        Map<String, Object> toolResult,
+                        Map<Long, ChatbotCourtCardResponse> courtCards) {
+
+                if (!Boolean.TRUE.equals(toolResult.get("success"))) {
+                        return;
+                }
+
+                boolean availabilitySearch = "findAvailableCourts".equals(functionName);
+
+                String listKey;
+
+                if ("searchActiveCourts".equals(functionName)) {
+                        listKey = "courts";
+                } else if (availabilitySearch) {
+                        listKey = "availableCourts";
+                } else {
+                        return;
+                }
+
+                Object rawCourts = toolResult.get(listKey);
+
+                if (!(rawCourts instanceof List<?> courts)) {
+                        return;
+                }
+
+                Map<String, Object> args = functionArgs == null ? Map.of() : functionArgs;
+
+                for (Object item : courts) {
+
+                        if (!(item instanceof Map<?, ?> court)) {
+                                continue;
+                        }
+
+                        Long id = toLong(firstNonNull(
+                                        court.get("courtId"),
+                                        court.get("id")));
+
+                        if (id == null) {
+                                continue;
+                        }
+
+                        // Lấy ngày và thời gian từ dữ liệu backend
+                        // hoặc từ tham số function đã được gọi.
+                        LocalDate date = toLocalDate(firstNonNull(
+                                        court.get("date"),
+                                        toolResult.get("date"),
+                                        args.get("date")));
+
+                        LocalTime startTime = toLocalTime(firstNonNull(
+                                        court.get("startTime"),
+                                        toolResult.get("startTime"),
+                                        args.get("startTime")));
+
+                        LocalTime endTime = toLocalTime(firstNonNull(
+                                        court.get("endTime"),
+                                        toolResult.get("endTime"),
+                                        args.get("endTime")));
+
+                        BigDecimal totalPrice = toBigDecimal(firstNonNull(
+                                        court.get("totalPrice"),
+                                        toolResult.get("totalPrice")));
+
+                        String currency = toStringValue(firstNonNull(
+                                        court.get("currency"),
+                                        toolResult.get("currency")));
+
+                        String status = toStringValue(
+                                        court.get("status"));
+
+                        // Hai function hiện tại chỉ trả về sân ACTIVE.
+                        if (status == null) {
+                                status = "ACTIVE";
+                        }
+
+                        ChatbotCourtCardResponse card = new ChatbotCourtCardResponse(
+                                        id,
+                                        toStringValue(court.get("name")),
+                                        toStringValue(firstNonNull(
+                                                        court.get("courtType"),
+                                                        toolResult.get("courtType"))),
+                                        toStringValue(court.get("imageUrl")),
+                                        toStringValue(court.get("description")),
+                                        status,
+                                        toBigDecimal(court.get("priceNormalHour")),
+                                        toBigDecimal(court.get("pricePeakHour")),
+                                        availabilitySearch ? Boolean.TRUE : null,
+                                        date,
+                                        startTime,
+                                        endTime,
+                                        totalPrice,
+                                        currency);
+
+                        ChatbotCourtCardResponse existing = courtCards.get(id);
+
+                        // Không ghi đè card đã có thông tin lịch trống
+                        // bằng card chỉ chứa thông tin sân cơ bản.
+                        if (existing != null
+                                        && existing.available() != null
+                                        && card.available() == null) {
+                                continue;
+                        }
+
+                        courtCards.put(id, card);
+                }
+        }
+
+        // =========================
+        // Helper methods
+        // =========================
+
+        private Object firstNonNull(Object... values) {
+
+                for (Object value : values) {
+                        if (value != null) {
+                                return value;
+                        }
+                }
+
+                return null;
+        }
+
+        private String toStringValue(Object value) {
+                return value == null ? null : value.toString();
+        }
+
+        private Long toLong(Object value) {
+
+                if (value == null) {
+                        return null;
+                }
+
+                try {
+                        if (value instanceof Number number) {
+                                return number.longValue();
+                        }
+
+                        return Long.valueOf(value.toString());
+
+                } catch (NumberFormatException ex) {
+                        return null;
+                }
+        }
+
+        private BigDecimal toBigDecimal(Object value) {
+
+                if (value == null) {
+                        return null;
+                }
+
+                try {
+                        return value instanceof BigDecimal decimal
+                                        ? decimal
+                                        : new BigDecimal(value.toString());
+
+                } catch (NumberFormatException ex) {
+                        return null;
+                }
+        }
+
+        private LocalDate toLocalDate(Object value) {
+
+                if (value == null) {
+                        return null;
+                }
+
+                try {
+                        return value instanceof LocalDate date
+                                        ? date
+                                        : LocalDate.parse(value.toString());
+
+                } catch (DateTimeParseException ex) {
+                        return null;
+                }
+        }
+
+        private LocalTime toLocalTime(Object value) {
+
+                if (value == null) {
+                        return null;
+                }
+
+                try {
+                        return value instanceof LocalTime time
+                                        ? time
+                                        : LocalTime.parse(value.toString());
+
+                } catch (DateTimeParseException ex) {
+                        return null;
+                }
         }
 }

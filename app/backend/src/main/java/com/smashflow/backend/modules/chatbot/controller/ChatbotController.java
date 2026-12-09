@@ -26,11 +26,8 @@ public class ChatbotController {
     @PostMapping("/chat")
     public ChatbotResponse chat(
             @Valid @RequestBody ChatbotRequest request) {
-
-        String reply = chatbotService.chatWithTools(
+        return chatbotService.chatWithTools(
                 request.message(),
                 request.history());
-
-        return new ChatbotResponse(reply);
     }
 }

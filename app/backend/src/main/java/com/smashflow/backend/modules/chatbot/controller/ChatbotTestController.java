@@ -8,9 +8,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.smashflow.backend.modules.chatbot.dto.request.ChatbotTestRequest;
+import com.smashflow.backend.modules.chatbot.dto.response.ChatbotResponse;
 import com.smashflow.backend.modules.chatbot.dto.response.ChatbotTestResponse;
-import com.smashflow.backend.modules.chatbot.service.ChatbotService;
 import com.smashflow.backend.modules.chatbot.dto.response.ChatbotToolTestResponse;
+import com.smashflow.backend.modules.chatbot.service.ChatbotService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -20,37 +21,54 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ChatbotTestController {
 
-    private final ChatbotService chatbotTestService;
+        private final ChatbotService chatbotService;
 
-    @PostMapping("/test")
-    public ResponseEntity<ChatbotTestResponse> testChat(
-            @Valid @RequestBody ChatbotTestRequest request) {
+        /**
+         * Test chat thông thường.
+         */
+        @PostMapping("/test")
+        public ResponseEntity<ChatbotTestResponse> testChat(
+                        @Valid @RequestBody ChatbotTestRequest request) {
 
-        String reply = chatbotTestService.chat(
-                request.message(),
-                request.history());
+                String reply = chatbotService.chat(
+                                request.message(),
+                                request.history());
 
-        return ResponseEntity.ok(
-                new ChatbotTestResponse(reply));
-    }
+                return ResponseEntity.ok(
+                                new ChatbotTestResponse(reply));
+        }
 
-    @PostMapping("/tools/test")
-    public ResponseEntity<ChatbotToolTestResponse> testFunctionCalling(
-            @Valid @RequestBody ChatbotTestRequest request) {
+        /**
+         * Test khả năng Gemini nhận diện Function Calling.
+         * Chưa thực thi function ở backend.
+         */
+        @PostMapping("/tools/test")
+        public ResponseEntity<ChatbotToolTestResponse> testFunctionCalling(
+                        @Valid @RequestBody ChatbotTestRequest request) {
 
-        ChatbotToolTestResponse response = chatbotTestService.testFunctionCalling(
-                request.message(),
-                request.history());
+                ChatbotToolTestResponse response = chatbotService.testFunctionCalling(
+                                request.message(),
+                                request.history());
 
-        return ResponseEntity.ok(response);
-    }
+                return ResponseEntity.ok(response);
+        }
 
-    @PostMapping("/tools/execute")
-    public String executeTools(
-            @Valid @RequestBody ChatbotTestRequest request) {
-        return chatbotTestService.chatWithTools(
-                request.message(),
-                request.history());
-    }
+        /**
+         * Test luồng Function Calling hoàn chỉnh.
+         * Backend thực thi function và gửi kết quả lại Gemini.
+         *
+         * Response bao gồm:
+         * - reply: câu trả lời cuối cùng.
+         * - courts: danh sách sân có thể hiển thị thành Court Cards.
+         */
+        @PostMapping("/tools/execute")
+        public ResponseEntity<ChatbotResponse> executeTools(
+                        @Valid @RequestBody ChatbotTestRequest request) {
 
+                ChatbotResponse response = chatbotService.chatWithTools(
+                                request.message(),
+                                request.history());
+
+                return ResponseEntity.ok(response);
+        }
 }
