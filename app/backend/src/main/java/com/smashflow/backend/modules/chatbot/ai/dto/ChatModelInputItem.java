@@ -97,4 +97,5 @@ public record ChatModelInputItem(
         return Collections.unmodifiableMap(
                 new LinkedHashMap<>(source));
     }
+
 }

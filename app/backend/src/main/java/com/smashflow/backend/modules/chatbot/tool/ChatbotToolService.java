@@ -27,289 +27,289 @@ import com.smashflow.backend.modules.pricing.service.PricingService;
 @Service
 public class ChatbotToolService {
 
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+        private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
-    private final CourtService courtService;
-    private final PricingService pricingService;
+        private final CourtService courtService;
+        private final PricingService pricingService;
 
-    public ChatbotToolService(
-            CourtService courtService,
-            PricingService pricingService) {
-        this.courtService = courtService;
-        this.pricingService = pricingService;
-    }
-
-    /**
-     * Function 1:
-     * Tìm các sân đang hoạt động theo loại sân.
-     *
-     * courtType có thể null để tìm tất cả loại sân.
-     */
-    public Map<String, Object> searchActiveCourts(
-            String courtType) {
-
-        CourtType requestedType = parseCourtType(courtType);
-
-        // 1. Lấy tất cả sân từ CourtService
-        List<CourtResponse> courts = courtService.getAllCourts();
-
-        // 2. Lọc sân ACTIVE và loại sân nếu có yêu cầu
-        List<CourtResponse> filteredCourts = courts.stream()
-                .filter(court -> court.status() == CourtStatus.ACTIVE)
-                .filter(court -> requestedType == null
-                        || court.courtType() == requestedType)
-                .toList();
-
-        // 3. Chuyển dữ liệu sân thành JSON-friendly Map
-        List<Map<String, Object>> courtResults = filteredCourts.stream()
-                .map(this::toCourtInfo)
-                .toList();
-
-        // 4. Chuẩn bị kết quả
-        Map<String, Object> result = new LinkedHashMap<>();
-
-        result.put("success", true);
-        result.put("totalCourts", courtResults.size());
-        result.put("courts", courtResults);
-
-        if (requestedType != null) {
-            result.put("courtType", requestedType.name());
-        } else {
-            result.put("courtType", "ALL");
+        public ChatbotToolService(
+                        CourtService courtService,
+                        PricingService pricingService) {
+                this.courtService = courtService;
+                this.pricingService = pricingService;
         }
 
-        if (courtResults.isEmpty()) {
-            result.put(
-                    "message",
-                    "Không tìm thấy sân đang hoạt động phù hợp.");
+        /**
+         * Function 1:
+         * Tìm các sân đang hoạt động theo loại sân.
+         *
+         * courtType có thể null để tìm tất cả loại sân.
+         */
+        public Map<String, Object> searchActiveCourts(
+                        String courtType) {
+
+                CourtType requestedType = parseCourtType(courtType);
+
+                // 1. Lấy tất cả sân từ CourtService
+                List<CourtResponse> courts = courtService.getAllCourts();
+
+                // 2. Lọc sân ACTIVE và loại sân nếu có yêu cầu
+                List<CourtResponse> filteredCourts = courts.stream()
+                                .filter(court -> court.status() == CourtStatus.ACTIVE)
+                                .filter(court -> requestedType == null
+                                                || court.courtType() == requestedType)
+                                .toList();
+
+                // 3. Chuyển dữ liệu sân thành JSON-friendly Map
+                List<Map<String, Object>> courtResults = filteredCourts.stream()
+                                .map(this::toCourtInfo)
+                                .toList();
+
+                // 4. Chuẩn bị kết quả
+                Map<String, Object> result = new LinkedHashMap<>();
+
+                result.put("success", true);
+                result.put("totalCourts", courtResults.size());
+                result.put("courts", courtResults);
+
+                if (requestedType != null) {
+                        result.put("courtType", requestedType.name());
+                } else {
+                        result.put("courtType", "ALL");
+                }
+
+                if (courtResults.isEmpty()) {
+                        result.put(
+                                        "message",
+                                        "Không tìm thấy sân đang hoạt động phù hợp.");
+                }
+
+                return result;
         }
 
-        return result;
-    }
+        /**
+         * Function 2:
+         * Kiểm tra các sân còn trống trong khoảng thời gian yêu cầu.
+         */
+        public Map<String, Object> findAvailableCourts(
+                        LocalDate date,
+                        String courtType,
+                        LocalTime startTime,
+                        LocalTime endTime) {
 
-    /**
-     * Function 2:
-     * Kiểm tra các sân còn trống trong khoảng thời gian yêu cầu.
-     */
-    public Map<String, Object> findAvailableCourts(
-            LocalDate date,
-            String courtType,
-            LocalTime startTime,
-            LocalTime endTime) {
+                // 1. Validate input
+                validateAvailabilityRequest(date, startTime, endTime);
 
-        // 1. Validate input
-        validateAvailabilityRequest(date, startTime, endTime);
+                CourtType requestedType = parseCourtType(courtType);
 
-        CourtType requestedType = parseCourtType(courtType);
+                // 2. Lấy danh sách sân đang hoạt động
+                List<CourtResponse> activeCourts = courtService.getAllCourts()
+                                .stream()
+                                .filter(court -> court.status() == CourtStatus.ACTIVE)
+                                .filter(court -> requestedType == null
+                                                || court.courtType() == requestedType)
+                                .toList();
 
-        // 2. Lấy danh sách sân đang hoạt động
-        List<CourtResponse> activeCourts = courtService.getAllCourts()
-                .stream()
-                .filter(court -> court.status() == CourtStatus.ACTIVE)
-                .filter(court -> requestedType == null
-                        || court.courtType() == requestedType)
-                .toList();
+                List<Map<String, Object>> availableCourts = new ArrayList<>();
 
-        List<Map<String, Object>> availableCourts = new ArrayList<>();
+                // Số slot cần kiểm tra trong khoảng thời gian yêu cầu
+                long expectedSlotCount = Duration.between(startTime, endTime).toMinutes() / 30;
 
-        // Số slot cần kiểm tra trong khoảng thời gian yêu cầu
-        long expectedSlotCount = Duration.between(startTime, endTime).toMinutes() / 30;
+                // 3. Kiểm tra lịch từng sân
+                for (CourtResponse court : activeCourts) {
 
-        // 3. Kiểm tra lịch từng sân
-        for (CourtResponse court : activeCourts) {
+                        CourtAvailabilityResponse availability = courtService.getAvailability(
+                                        court.id(),
+                                        date);
 
-            CourtAvailabilityResponse availability = courtService.getAvailability(
-                    court.id(),
-                    date);
+                        // 4. Lọc các slot nằm trong khoảng thời gian yêu cầu
+                        List<TimeSlotResponse> requestedSlots = availability.slots().stream()
+                                        .filter(slot -> !slot.startTime().isBefore(startTime)
+                                                        && !slot.endTime().isAfter(endTime))
+                                        .toList();
 
-            // 4. Lọc các slot nằm trong khoảng thời gian yêu cầu
-            List<TimeSlotResponse> requestedSlots = availability.slots().stream()
-                    .filter(slot -> !slot.startTime().isBefore(startTime)
-                            && !slot.endTime().isAfter(endTime))
-                    .toList();
+                        // 5. Đảm bảo toàn bộ khoảng thời gian được bao phủ
+                        validateSlotCoverage(
+                                        requestedSlots,
+                                        startTime,
+                                        endTime,
+                                        expectedSlotCount);
 
-            // 5. Đảm bảo toàn bộ khoảng thời gian được bao phủ
-            validateSlotCoverage(
-                    requestedSlots,
-                    startTime,
-                    endTime,
-                    expectedSlotCount);
+                        // 6. Kiểm tra tất cả slot đều AVAILABLE
+                        boolean isFullyAvailable = requestedSlots.stream()
+                                        .allMatch(slot -> slot.status() == SlotStatus.AVAILABLE);
 
-            // 6. Kiểm tra tất cả slot đều AVAILABLE
-            boolean isFullyAvailable = requestedSlots.stream()
-                    .allMatch(slot -> slot.status() == SlotStatus.AVAILABLE);
+                        if (!isFullyAvailable) {
+                                continue;
+                        }
 
-            if (!isFullyAvailable) {
-                continue;
-            }
+                        // 7. Tính tổng tiền bằng PricingService
+                        BigDecimal totalPrice = pricingService.calculateCourtPrice(
+                                        court.courtType(),
+                                        startTime,
+                                        endTime);
 
-            // 7. Tính tổng tiền bằng PricingService
-            BigDecimal totalPrice = pricingService.calculateCourtPrice(
-                    court.courtType(),
-                    startTime,
-                    endTime);
+                        // 8. Tạo thông tin sân có thể đặt
+                        Map<String, Object> courtInfo = toCourtInfo(court);
 
-            // 8. Tạo thông tin sân có thể đặt
-            Map<String, Object> courtInfo = toCourtInfo(court);
+                        courtInfo.put("available", true);
+                        courtInfo.put("date", date.toString());
+                        courtInfo.put("startTime", startTime.toString());
+                        courtInfo.put("endTime", endTime.toString());
+                        courtInfo.put("totalPrice", totalPrice);
+                        courtInfo.put("currency", "VND");
 
-            courtInfo.put("available", true);
-            courtInfo.put("date", date.toString());
-            courtInfo.put("startTime", startTime.toString());
-            courtInfo.put("endTime", endTime.toString());
-            courtInfo.put("totalPrice", totalPrice);
-            courtInfo.put("currency", "VND");
+                        availableCourts.add(courtInfo);
+                }
 
-            availableCourts.add(courtInfo);
+                // 9. Trả kết quả tổng hợp
+                Map<String, Object> result = new LinkedHashMap<>();
+
+                result.put("success", true);
+                result.put("date", date.toString());
+                result.put("courtType",
+                                requestedType == null ? "ALL" : requestedType.name());
+                result.put("startTime", startTime.toString());
+                result.put("endTime", endTime.toString());
+                result.put("totalSlotsChecked", expectedSlotCount);
+                result.put("totalCourtsChecked", activeCourts.size());
+                result.put("totalAvailableCourts", availableCourts.size());
+                result.put("availableCourts", availableCourts);
+
+                if (availableCourts.isEmpty()) {
+                        result.put(
+                                        "message",
+                                        "Không tìm thấy sân còn trống trong khoảng thời gian yêu cầu.");
+                }
+
+                return result;
         }
 
-        // 9. Trả kết quả tổng hợp
-        Map<String, Object> result = new LinkedHashMap<>();
+        /**
+         * Validate ngày và khung giờ yêu cầu.
+         */
+        private void validateAvailabilityRequest(
+                        LocalDate date,
+                        LocalTime startTime,
+                        LocalTime endTime) {
 
-        result.put("success", true);
-        result.put("date", date.toString());
-        result.put("courtType",
-                requestedType == null ? "ALL" : requestedType.name());
-        result.put("startTime", startTime.toString());
-        result.put("endTime", endTime.toString());
-        result.put("totalSlotsChecked", expectedSlotCount);
-        result.put("totalCourtsChecked", activeCourts.size());
-        result.put("totalAvailableCourts", availableCourts.size());
-        result.put("availableCourts", availableCourts);
+                if (date == null || startTime == null || endTime == null) {
+                        throw new IllegalArgumentException(
+                                        "Ngày, giờ bắt đầu và giờ kết thúc là bắt buộc.");
+                }
 
-        if (availableCourts.isEmpty()) {
-            result.put(
-                    "message",
-                    "Không tìm thấy sân còn trống trong khoảng thời gian yêu cầu.");
+                LocalDate today = LocalDate.now(BUSINESS_ZONE);
+
+                if (date.isBefore(today)) {
+                        throw new IllegalArgumentException(
+                                        "Ngày kiểm tra lịch không được nằm trong quá khứ.");
+                }
+
+                if (!startTime.isBefore(endTime)) {
+                        throw new IllegalArgumentException(
+                                        "Giờ bắt đầu phải trước giờ kết thúc.");
+                }
+
+                // Chỉ hỗ trợ slot bắt đầu/kết thúc theo mốc 30 phút.
+                if (!isValidSlotBoundary(startTime)
+                                || !isValidSlotBoundary(endTime)) {
+
+                        throw new IllegalArgumentException(
+                                        "Giờ bắt đầu và kết thúc phải theo mốc 30 phút.");
+                }
+
+                long durationMinutes = Duration.between(startTime, endTime).toMinutes();
+
+                if (durationMinutes % 30 != 0) {
+                        throw new IllegalArgumentException(
+                                        "Khoảng thời gian phải là bội số của 30 phút.");
+                }
         }
 
-        return result;
-    }
+        /**
+         * Kiểm tra thời gian có nằm đúng mốc 30 phút không.
+         */
+        private boolean isValidSlotBoundary(LocalTime time) {
 
-    /**
-     * Validate ngày và khung giờ yêu cầu.
-     */
-    private void validateAvailabilityRequest(
-            LocalDate date,
-            LocalTime startTime,
-            LocalTime endTime) {
-
-        if (date == null || startTime == null || endTime == null) {
-            throw new IllegalArgumentException(
-                    "Ngày, giờ bắt đầu và giờ kết thúc là bắt buộc.");
+                return time.getSecond() == 0
+                                && time.getNano() == 0
+                                && (time.getMinute() == 0
+                                                || time.getMinute() == 30);
         }
 
-        LocalDate today = LocalDate.now(BUSINESS_ZONE);
+        /**
+         * Đảm bảo CourtService trả đủ các slot cần kiểm tra.
+         *
+         * Nếu không đủ slot, có thể khung giờ nằm ngoài
+         * giờ hoạt động hoặc không khớp lưới slot của hệ thống.
+         */
+        private void validateSlotCoverage(
+                        List<TimeSlotResponse> slots,
+                        LocalTime startTime,
+                        LocalTime endTime,
+                        long expectedSlotCount) {
 
-        if (date.isBefore(today)) {
-            throw new IllegalArgumentException(
-                    "Ngày kiểm tra lịch không được nằm trong quá khứ.");
+                if (slots.size() != expectedSlotCount || slots.isEmpty()) {
+                        throw new IllegalArgumentException(
+                                        "Khung giờ yêu cầu nằm ngoài giờ hoạt động "
+                                                        + "hoặc không phù hợp với lịch sân.");
+                }
+
+                if (!slots.get(0).startTime().equals(startTime)
+                                || !slots.get(slots.size() - 1).endTime().equals(endTime)) {
+
+                        throw new IllegalArgumentException(
+                                        "Không thể kiểm tra đầy đủ khung giờ yêu cầu.");
+                }
+
+                // Kiểm tra các slot liên tiếp, không bị thiếu khoảng thời gian
+                for (int i = 1; i < slots.size(); i++) {
+
+                        if (!slots.get(i - 1).endTime()
+                                        .equals(slots.get(i).startTime())) {
+
+                                throw new IllegalArgumentException(
+                                                "Lịch sân chứa khoảng thời gian không liên tục.");
+                        }
+                }
         }
 
-        if (!startTime.isBefore(endTime)) {
-            throw new IllegalArgumentException(
-                    "Giờ bắt đầu phải trước giờ kết thúc.");
+        /**
+         * Chuyển CourtType từ AI thành enum của Backend.
+         */
+        private CourtType parseCourtType(String courtType) {
+
+                if (!StringUtils.hasText(courtType)) {
+                        return null;
+                }
+
+                try {
+                        return CourtType.valueOf(
+                                        courtType.trim().toUpperCase(Locale.ROOT));
+
+                } catch (IllegalArgumentException ex) {
+
+                        throw new IllegalArgumentException(
+                                        "Loại sân không hợp lệ: " + courtType);
+                }
         }
 
-        // Chỉ hỗ trợ slot bắt đầu/kết thúc theo mốc 30 phút.
-        if (!isValidSlotBoundary(startTime)
-                || !isValidSlotBoundary(endTime)) {
+        /**
+         * Chuyển CourtResponse thành dữ liệu trả cho AI Model.
+         */
+        private Map<String, Object> toCourtInfo(
+                        CourtResponse court) {
 
-            throw new IllegalArgumentException(
-                    "Giờ bắt đầu và kết thúc phải theo mốc 30 phút.");
+                Map<String, Object> info = new LinkedHashMap<>();
+
+                info.put("courtId", court.id());
+                info.put("name", court.name());
+                info.put("courtType", court.courtType().name());
+                info.put("description", court.description());
+                info.put("imageUrl", court.imageUrl());
+                info.put("priceNormalHour", court.priceNormalHour());
+                info.put("pricePeakHour", court.pricePeakHour());
+
+                return info;
         }
-
-        long durationMinutes = Duration.between(startTime, endTime).toMinutes();
-
-        if (durationMinutes % 30 != 0) {
-            throw new IllegalArgumentException(
-                    "Khoảng thời gian phải là bội số của 30 phút.");
-        }
-    }
-
-    /**
-     * Kiểm tra thời gian có nằm đúng mốc 30 phút không.
-     */
-    private boolean isValidSlotBoundary(LocalTime time) {
-
-        return time.getSecond() == 0
-                && time.getNano() == 0
-                && (time.getMinute() == 0
-                        || time.getMinute() == 30);
-    }
-
-    /**
-     * Đảm bảo CourtService trả đủ các slot cần kiểm tra.
-     *
-     * Nếu không đủ slot, có thể khung giờ nằm ngoài
-     * giờ hoạt động hoặc không khớp lưới slot của hệ thống.
-     */
-    private void validateSlotCoverage(
-            List<TimeSlotResponse> slots,
-            LocalTime startTime,
-            LocalTime endTime,
-            long expectedSlotCount) {
-
-        if (slots.size() != expectedSlotCount || slots.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Khung giờ yêu cầu nằm ngoài giờ hoạt động "
-                            + "hoặc không phù hợp với lịch sân.");
-        }
-
-        if (!slots.get(0).startTime().equals(startTime)
-                || !slots.get(slots.size() - 1).endTime().equals(endTime)) {
-
-            throw new IllegalArgumentException(
-                    "Không thể kiểm tra đầy đủ khung giờ yêu cầu.");
-        }
-
-        // Kiểm tra các slot liên tiếp, không bị thiếu khoảng thời gian
-        for (int i = 1; i < slots.size(); i++) {
-
-            if (!slots.get(i - 1).endTime()
-                    .equals(slots.get(i).startTime())) {
-
-                throw new IllegalArgumentException(
-                        "Lịch sân chứa khoảng thời gian không liên tục.");
-            }
-        }
-    }
-
-    /**
-     * Chuyển CourtType từ AI thành enum của Backend.
-     */
-    private CourtType parseCourtType(String courtType) {
-
-        if (!StringUtils.hasText(courtType)) {
-            return null;
-        }
-
-        try {
-            return CourtType.valueOf(
-                    courtType.trim().toUpperCase(Locale.ROOT));
-
-        } catch (IllegalArgumentException ex) {
-
-            throw new IllegalArgumentException(
-                    "Loại sân không hợp lệ: " + courtType);
-        }
-    }
-
-    /**
-     * Chuyển CourtResponse thành dữ liệu trả cho Gemini.
-     */
-    private Map<String, Object> toCourtInfo(
-            CourtResponse court) {
-
-        Map<String, Object> info = new LinkedHashMap<>();
-
-        info.put("courtId", court.id());
-        info.put("name", court.name());
-        info.put("courtType", court.courtType().name());
-        info.put("description", court.description());
-        info.put("imageUrl", court.imageUrl());
-        info.put("priceNormalHour", court.priceNormalHour());
-        info.put("pricePeakHour", court.pricePeakHour());
-
-        return info;
-    }
 }

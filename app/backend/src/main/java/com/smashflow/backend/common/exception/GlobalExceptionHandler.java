@@ -8,7 +8,6 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import com.smashflow.backend.modules.chatbot.exception.GeminiApiException;
 import com.smashflow.backend.modules.chatbot.ai.ChatModelException;
 
 import com.smashflow.backend.modules.booking.single.exception.BookingConflictException;
@@ -72,17 +71,6 @@ public class GlobalExceptionHandler {
                 .body(Map.of(
                         "code", "EMAIL_NOT_VERIFIED",
                         "message", e.getMessage()));
-    }
-
-    @ExceptionHandler(GeminiApiException.class)
-    public ResponseEntity<Map<String, String>> handleGeminiApi(
-            GeminiApiException e) {
-
-        return ResponseEntity
-                .status(HttpStatus.BAD_GATEWAY)
-                .body(Map.of(
-                        "message",
-                        "Dịch vụ AI hiện không khả dụng. Vui lòng thử lại sau."));
     }
 
     @ExceptionHandler(ChatModelException.class)
