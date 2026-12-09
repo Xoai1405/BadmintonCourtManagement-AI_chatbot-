@@ -1,3 +1,4 @@
+
 package com.smashflow.backend.modules.chatbot.client.openai.dto;
 
 import java.util.List;
@@ -42,7 +43,7 @@ public record OpenAIResponsesResponse(
     }
 
     /**
-     * Trích xuất toàn bộ output_text từ các message.
+     * Lấy toàn bộ output_text từ các message.
      */
     public String extractText() {
 
@@ -58,5 +59,19 @@ public record OpenAIResponsesResponse(
                 .map(ContentPart::text)
                 .filter(text -> text != null && !text.isBlank())
                 .collect(Collectors.joining("\n"));
+    }
+
+    /**
+     * Lấy các Function Call do model yêu cầu.
+     */
+    public List<OutputItem> extractFunctionCalls() {
+
+        if (output == null) {
+            return List.of();
+        }
+
+        return output.stream()
+                .filter(item -> "function_call".equals(item.type()))
+                .toList();
     }
 }
