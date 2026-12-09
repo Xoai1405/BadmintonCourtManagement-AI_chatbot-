@@ -14,6 +14,8 @@ import io.jsonwebtoken.security.Keys;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 
+import com.smashflow.backend.modules.identity.user.model.User;
+
 @Service
 public class JwtService {
     @Value("${app.jwt.secret}")
@@ -29,13 +31,27 @@ public class JwtService {
 
     // Tạo token
     public String generateToken(String emailOrPhoneNumber) {
+        return buildToken(emailOrPhoneNumber, null);
+    }
+
+    public String generateToken(User user) {
+        return buildToken(user.getEmail(), user.getId());
+    }
+
+    private String buildToken(String subject, Long userId) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + expirationMs);
 
-        return Jwts.builder()
-                .subject(emailOrPhoneNumber)
+        var builder = Jwts.builder()
+                .subject(subject)
                 .issuedAt(now)
-                .expiration(expiry)
+                .expiration(expiry);
+
+        if (userId != null) {
+            builder.claim("uid", userId);
+        }
+
+        return builder
                 .signWith(getSigningKey())
                 .compact();
     }
@@ -51,6 +67,11 @@ public class JwtService {
 
     public String extractEmailOrPhoneNumber(String token) {
         return parseClaims(token).getSubject();
+    }
+
+    public Long extractUserId(String token) {
+        Object raw = parseClaims(token).get("uid");
+        return raw instanceof Number number ? number.longValue() : null;
     }
 
     public LocalDateTime extractIssuedAt(String token) {

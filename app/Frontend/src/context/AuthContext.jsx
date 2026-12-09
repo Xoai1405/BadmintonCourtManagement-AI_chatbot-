@@ -262,12 +262,27 @@ export function AuthProvider({ children }) {
     authStatus === AUTH_STATUS.AUTHENTICATED &&
     Boolean(user);
 
+  // Đồng bộ lại thông tin User (và Access Token mới nếu có) sau khi cập nhật hồ sơ
+  const updateUser = useCallback((profileData) => {
+    if (!profileData) return;
+    if (profileData.token) {
+      setAccessToken(profileData.token);
+    }
+    setUser((prev) =>
+      mapUser({
+        ...(prev || {}),
+        ...profileData,
+      })
+    );
+  }, []);
+
   const value = {
     user,
     authStatus,
     isAuthenticated,
     login,
     logout,
+    updateUser,
   };
 
   return (

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Plus, UsersRound } from "lucide-react";
+import { Eye, EyeOff, Plus, UsersRound } from "lucide-react";
 import { adminApi } from "../../api/adminApi.js";
 
-const emptyForm = { fullName: "", phone: "", email: "" };
+const emptyForm = { fullName: "", phone: "", email: "", password: "" };
 
 export default function StaffManagementPage() {
   const [staff, setStaff] = useState([]);
@@ -12,6 +12,7 @@ export default function StaffManagementPage() {
   const [notice, setNotice] = useState("");
   const [editingStaff, setEditingStaff] = useState(null);
   const [form, setForm] = useState(emptyForm);
+  const [showPassword, setShowPassword] = useState(false);
   const [formError, setFormError] = useState("");
   const dialogRef = useRef(null);
 
@@ -27,13 +28,15 @@ export default function StaffManagementPage() {
   const openCreateForm = () => {
     setEditingStaff(null);
     setForm(emptyForm);
+    setShowPassword(false);
     setFormError("");
     dialogRef.current?.showModal();
   };
 
   const openEditForm = (account) => {
     setEditingStaff(account);
-    setForm({ fullName: account.fullName, phone: account.phone, email: account.email });
+    setForm({ fullName: account.fullName, phone: account.phone, email: account.email, password: "" });
+    setShowPassword(false);
     setFormError("");
     dialogRef.current?.showModal();
   };
@@ -45,12 +48,24 @@ export default function StaffManagementPage() {
 
   const saveStaff = async (event) => {
     event.preventDefault();
+    if (!editingStaff) {
+      if (!form.password) {
+        setFormError("Mật khẩu không được để trống");
+        return;
+      }
+      if (form.password.length < 8) {
+        setFormError("Mật khẩu phải có ít nhất 8 ký tự");
+        return;
+      }
+    }
     setIsPending(true);
     setFormError("");
     setRequestError("");
     setNotice("");
     try {
-      const payload = { fullName: form.fullName, phone: form.phone, email: form.email };
+      const payload = editingStaff
+        ? { fullName: form.fullName, phone: form.phone, email: form.email }
+        : { fullName: form.fullName, phone: form.phone, email: form.email, password: form.password };
       const saved = editingStaff
         ? await adminApi.updateStaffAccount(editingStaff.id, payload)
         : await adminApi.createStaffAccount(payload);
@@ -178,7 +193,7 @@ export default function StaffManagementPage() {
 
       <dialog ref={dialogRef} className="staff-dialog" aria-labelledby="staff-form-title"
         onCancel={(event) => { if (isPending) event.preventDefault(); }}
-        onClose={() => { setEditingStaff(null); setForm(emptyForm); setFormError(""); }}>
+        onClose={() => { setEditingStaff(null); setForm(emptyForm); setShowPassword(false); setFormError(""); }}>
         <form className="staff-form" onSubmit={saveStaff} noValidate>
           <div className="staff-dialog-heading">
             <span className="staff-dialog-icon"><UsersRound size={21} aria-hidden="true" /></span>
@@ -205,6 +220,33 @@ export default function StaffManagementPage() {
               placeholder="nhanvien@email.com" required value={form.email}
               onChange={(event) => updateForm("email", event.target.value)} />
           </label>
+          {!editingStaff && (
+            <label className="staff-form-field" htmlFor="staff-password">
+              Mật khẩu
+              <div className="staff-password-input-wrap">
+                <input
+                  disabled={isPending}
+                  id="staff-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  minLength={8}
+                  placeholder="Tối thiểu 8 ký tự"
+                  required
+                  value={form.password}
+                  onChange={(event) => updateForm("password", event.target.value)}
+                />
+                <button
+                  type="button"
+                  disabled={isPending}
+                  className="staff-password-toggle"
+                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                >
+                  {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                </button>
+              </div>
+            </label>
+          )}
           {formError && <p role="alert" className="staff-form-error">{formError}</p>}
           <footer className="staff-dialog-actions">
             <button disabled={isPending} type="button" className="staff-dialog-button"
