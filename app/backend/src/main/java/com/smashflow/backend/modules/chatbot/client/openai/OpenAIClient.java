@@ -346,7 +346,7 @@ public class OpenAIClient implements ChatModelClient {
                 try {
 
                         OpenAIResponsesResponse response = openAIRestClient.post()
-                                        .uri("responses")
+                                        .uri("/v1/responses")
                                         .body(request)
                                         .retrieve()
                                         .body(OpenAIResponsesResponse.class);
