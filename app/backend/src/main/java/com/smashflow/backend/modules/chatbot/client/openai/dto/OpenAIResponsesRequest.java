@@ -10,62 +10,53 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record OpenAIResponsesRequest(
 
-        String model,
+                String model,
 
-        String instructions,
+                String instructions,
 
-        List<InputItem> input,
+                List<InputItem> input,
 
-        List<Tool> tools,
+                List<Tool> tools,
 
-        @JsonProperty("max_output_tokens") Integer maxOutputTokens
+                @JsonProperty("previous_response_id") String previousResponseId,
+
+                @JsonProperty("max_output_tokens") Integer maxOutputTokens
 
 ) {
 
-    /**
-     * Input item chung của Responses API.
-     *
-     * Có thể biểu diễn:
-     * - Message thông thường.
-     * - Function Call.
-     * - Function Call Output.
-     */
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record InputItem(
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        public record InputItem(
 
-            String type,
+                        String type,
 
-            String role,
+                        String role,
 
-            String content,
+                        String content,
 
-            @JsonProperty("call_id") String callId,
+                        @JsonProperty("call_id") String callId,
 
-            String name,
+                        String name,
 
-            String arguments,
+                        String arguments,
 
-            String output
+                        String output
 
-    ) {
-    }
+        ) {
+        }
 
-    /**
-     * Function tool definition theo Responses API.
-     */
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Tool(
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        public record Tool(
 
-            String type,
+                        String type,
 
-            String name,
+                        String name,
 
-            String description,
+                        String description,
 
-            Map<String, Object> parameters,
+                        Map<String, Object> parameters,
 
-            Boolean strict
+                        Boolean strict
 
-    ) {
-    }
+        ) {
+        }
 }

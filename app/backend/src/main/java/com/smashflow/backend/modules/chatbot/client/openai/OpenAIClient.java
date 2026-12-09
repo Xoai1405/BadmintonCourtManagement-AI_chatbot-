@@ -83,6 +83,7 @@ public class OpenAIClient implements ChatModelClient {
                 }
 
                 return new ChatModelResponse(
+                                response.id(),
                                 text,
                                 toolCalls,
                                 response.status());
@@ -155,6 +156,7 @@ public class OpenAIClient implements ChatModelClient {
                                 request.instructions(),
                                 input,
                                 tools.isEmpty() ? null : tools,
+                                request.continuationToken(),
                                 maxOutputTokens);
         }
 
