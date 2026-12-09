@@ -15,6 +15,7 @@ import {
 
 import { chatbotApi } from "../../api/chatbotApi";
 import ChatbotMessage from "./ChatbotMessage";
+import ChatbotCourtCard from "./ChatbotCourtCard";
 
 // Các câu hỏi gợi ý khi bắt đầu cuộc trò chuyện.
 const QUICK_PROMPTS = [
@@ -198,11 +199,15 @@ export default function ChatbotWindow({ isOpen, onClose }) {
         throw new Error("Chatbot không trả về nội dung.");
       }
 
+      // Lấy danh sách sân từ backend.
+      const courts = Array.isArray(response?.courts) ? response.courts : [];
+
+      // Lưu câu trả lời và danh sách sân trong cùng một message.
       setMessages((previous) => [
-        ...previous.map((item) =>
-          item.id === userMessageId ? { ...item, deliveryFailed: false } : item,
-        ),
-        createMessage("model", reply),
+        ...previous,
+        createMessage("model", reply, {
+          courts,
+        }),
       ]);
     } catch (error) {
       console.error("Chatbot send message error:", error);
@@ -344,6 +349,17 @@ export default function ChatbotWindow({ isOpen, onClose }) {
                     </p>
                   )}
                 </div>
+
+                {/* COURT CARDS */}
+                {!isUser &&
+                  Array.isArray(item.courts) &&
+                  item.courts.length > 0 && (
+                    <div className="mt-3 grid w-full gap-3">
+                      {item.courts.map((court) => (
+                        <ChatbotCourtCard key={court.id} court={court} />
+                      ))}
+                    </div>
+                  )}
 
                 {/* NÚT THỬ LẠI */}
                 {item.isError && item.retryText && (
