@@ -74,7 +74,7 @@ public class AuthService {
                     "Email chưa được xác thực. Vui lòng kiểm tra hộp thư của bạn.");
         }
 
-        String accessToken = jwtSer.generateToken(request.emailOrPhoneNumber());
+        String accessToken = jwtSer.generateToken(user);
 
         // Create Session and Refresh Token
         SessionCreationResult sessionResult = userSessionService.createSession(user);
@@ -117,7 +117,7 @@ public class AuthService {
                         "User no longer exists"));
 
         // 5. Generate a new Access Token using the canonical identifier
-        String accessToken = jwtSer.generateToken(user.getEmail());
+        String accessToken = jwtSer.generateToken(user);
 
         // 6. Build the latest LoginResponse
         LoginResponse loginResponse = new LoginResponse(

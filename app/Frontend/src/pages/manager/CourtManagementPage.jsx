@@ -21,6 +21,10 @@ const emptyForm = {
   description: "",
   courtType: "STANDARD_OUTDOOR",
   status: "ACTIVE",
+  statusStartAt: "",
+  statusEndAt: "",
+  indefiniteClosure: false,
+  statusReason: "",
 };
 
 const currency = new Intl.NumberFormat("vi-VN");
@@ -78,13 +82,17 @@ export default function CourtManagementPage() {
 
     setForm(
       court
-        ? {
+          ? {
             name: court.name ?? "",
             description: court.description ?? "",
             courtType: court.courtType ?? "STANDARD_OUTDOOR",
             status: court.status ?? "ACTIVE",
+            statusStartAt: court.statusStartAt ? court.statusStartAt.slice(0, 16) : "",
+            statusEndAt: court.statusEndAt ? court.statusEndAt.slice(0, 16) : "",
+            indefiniteClosure: Boolean(court.indefiniteClosure),
+            statusReason: court.statusReason ?? "",
           }
-        : emptyForm
+          : emptyForm
     );
 
     dialogRef.current?.showModal();
@@ -109,15 +117,38 @@ export default function CourtManagementPage() {
       return;
     }
 
+    const isIndefinite = form.status === "CLOSED" && form.indefiniteClosure;
+
+    if (editingCourtId !== null && form.status !== "ACTIVE") {
+      if (!form.statusStartAt) {
+        setFormError("Vui lòng chọn ngày giờ bắt đầu.");
+        return;
+      }
+      if (!isIndefinite && (!form.statusEndAt || form.statusEndAt <= form.statusStartAt)) {
+        setFormError("Thời gian kết thúc phải sau thời gian bắt đầu.");
+        return;
+      }
+    }
+
     setIsPending(true);
     setRequestError("");
 
     try {
+      const toIso = (val) => (val ? (val.length === 16 ? `${val}:00` : val) : null);
+
       const payload = {
         name,
         description: form.description.trim(),
         courtType: form.courtType,
         status: form.status,
+        ...(editingCourtId !== null && {
+          statusStartAt: form.status === "ACTIVE" ? null : toIso(form.statusStartAt),
+          statusEndAt:
+              form.status === "ACTIVE" || isIndefinite ? null : toIso(form.statusEndAt),
+          indefiniteClosure: isIndefinite,
+          statusReason:
+              form.status === "ACTIVE" ? null : form.statusReason.trim() || null,
+        }),
       };
 
       const savedCourt =
@@ -346,6 +377,13 @@ export default function CourtManagementPage() {
                       <span className={`court-status ${status.className}`}>
                         {status.label}
                       </span>
+                      {court.status !== "ACTIVE" && court.statusStartAt && (
+                          <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>
+                            {court.status === "CLOSED" && court.indefiniteClosure
+                                ? `Từ ${court.statusStartAt.replace("T", " ").slice(0, 16)} (Vô thời hạn)`
+                                : `Từ ${court.statusStartAt.replace("T", " ").slice(0, 16)} đến ${court.statusEndAt?.replace("T", " ").slice(0, 16) ?? "?"}`}
+                          </div>
+                      )}
                     </td>
 
                     <td>
@@ -484,13 +522,81 @@ export default function CourtManagementPage() {
                 <option
                   key={value}
                   value={value}
-                  disabled={value !== "ACTIVE"}
+                  disabled={editingCourtId === null && value !== "ACTIVE"}
                 >
                   {label}
                 </option>
               ))}
             </select>
           </label>
+
+          {editingCourtId !== null && form.status !== "ACTIVE" && (
+              <div style={{ display: "grid", gap: "10px", padding: "12px", borderRadius: "8px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+                {form.status === "CLOSED" && (
+                    <label style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 500, cursor: "pointer" }}>
+                      <input
+                          type="checkbox"
+                          checked={form.indefiniteClosure}
+                          onChange={(e) => {
+                            setForm((current) => ({
+                              ...current,
+                              indefiniteClosure: e.target.checked,
+                              statusEndAt: e.target.checked ? "" : current.statusEndAt,
+                            }));
+                            setFormError("");
+                          }}
+                      />
+                      Đóng sân vô thời hạn
+                    </label>
+                )}
+
+                <label className="court-form-field">
+                  Từ ngày / giờ
+                  <input
+                      type="datetime-local"
+                      className="court-form-input"
+                      value={form.statusStartAt}
+                      onChange={(e) => {
+                        setForm((current) => ({ ...current, statusStartAt: e.target.value }));
+                        setFormError("");
+                      }}
+                  />
+                </label>
+
+                {!(form.status === "CLOSED" && form.indefiniteClosure) && (
+                    <label className="court-form-field">
+                      Đến ngày / giờ
+                      <input
+                          type="datetime-local"
+                          className="court-form-input"
+                          value={form.statusEndAt}
+                          min={form.statusStartAt || undefined}
+                          onChange={(e) => {
+                            setForm((current) => ({ ...current, statusEndAt: e.target.value }));
+                            setFormError("");
+                          }}
+                      />
+                    </label>
+                )}
+
+                <label className="court-form-field">
+                  Lý do {form.status === "CLOSED" ? "đóng sân" : "bảo trì"}
+                  <input
+                      type="text"
+                      className="court-form-input"
+                      placeholder="Ví dụ: Sửa đèn chiếu sáng, thay thảm sân..."
+                      value={form.statusReason}
+                      onChange={(e) =>
+                          setForm((current) => ({ ...current, statusReason: e.target.value }))
+                      }
+                  />
+                </label>
+
+                <p style={{ margin: 0, fontSize: "12px", color: "#b45309" }}>
+                  Lưu ý: Các lịch đặt sân trùng khoảng thời gian này sẽ tự động bị hủy và gửi email thông báo cho khách.
+                </p>
+              </div>
+          )}
 
           {formError && (
             <p role="alert" className="court-form-error">
