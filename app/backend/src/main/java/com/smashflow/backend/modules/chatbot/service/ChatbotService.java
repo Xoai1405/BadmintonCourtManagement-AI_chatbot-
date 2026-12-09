@@ -8,22 +8,25 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
-import com.smashflow.backend.modules.chatbot.client.GeminiClient;
-import com.smashflow.backend.modules.chatbot.dto.GeminiChatRequest;
-import com.smashflow.backend.modules.chatbot.dto.GeminiChatResponse;
-import com.smashflow.backend.modules.chatbot.dto.GeminiChatResponse.FunctionCall;
+import com.smashflow.backend.modules.chatbot.ai.ChatModelClient;
+import com.smashflow.backend.modules.chatbot.ai.ChatModelException;
+import com.smashflow.backend.modules.chatbot.ai.dto.ChatModelInputItem;
+import com.smashflow.backend.modules.chatbot.ai.dto.ChatModelRequest;
+import com.smashflow.backend.modules.chatbot.ai.dto.ChatModelResponse;
+import com.smashflow.backend.modules.chatbot.ai.dto.ChatModelToolCall;
+import com.smashflow.backend.modules.chatbot.ai.dto.ChatModelToolDefinition;
 import com.smashflow.backend.modules.chatbot.dto.request.ChatHistoryMessage;
 import com.smashflow.backend.modules.chatbot.dto.response.ChatbotCourtCardResponse;
 import com.smashflow.backend.modules.chatbot.dto.response.ChatbotResponse;
 import com.smashflow.backend.modules.chatbot.dto.response.ChatbotToolTestResponse;
-import com.smashflow.backend.modules.chatbot.exception.GeminiApiException;
 import com.smashflow.backend.modules.chatbot.knowledge.FaqKnowledgeBase;
 import com.smashflow.backend.modules.chatbot.prompt.ChatbotSystemPrompt;
+import com.smashflow.backend.modules.chatbot.tool.ChatbotToolDefinitions;
 import com.smashflow.backend.modules.chatbot.tool.ChatbotToolDispatcher;
 
 import lombok.RequiredArgsConstructor;
@@ -33,14 +36,16 @@ import lombok.RequiredArgsConstructor;
 public class ChatbotService {
 
         private static final int MAX_TOOL_ROUNDS = 3;
+        private static final int MAX_OUTPUT_TOKENS = 1024;
 
-        private final GeminiClient geminiClient;
+        private final ChatModelClient chatModelClient;
         private final FaqKnowledgeBase faqKnowledgeBase;
         private final ChatbotToolDispatcher chatbotToolDispatcher;
+        private final ChatbotToolDefinitions chatbotToolDefinitions;
 
         /**
          * Tạo System Instruction chung cho chatbot.
-         * Bao gồm System Prompt và FAQ Knowledge đã xác thực.
+         * Bao gồm System Prompt, FAQ Knowledge và quy tắc định dạng.
          */
         private String buildSystemInstruction() {
 
@@ -66,134 +71,173 @@ public class ChatbotService {
         }
 
         /**
-         * Chat thông thường, chưa sử dụng Function Calling.
+         * Xây dựng danh sách hội thoại theo hợp đồng trung lập.
+         *
+         * History hiện tại từ Frontend sử dụng:
+         * - user: Tin nhắn khách hàng.
+         * - model: Tin nhắn AI.
+         */
+        private List<ChatModelInputItem> buildConversationInput(
+                        String message,
+                        List<ChatHistoryMessage> history) {
+
+                List<ChatModelInputItem> input = new ArrayList<>();
+
+                if (history != null) {
+
+                        for (ChatHistoryMessage item : history) {
+
+                                ChatModelInputItem.Role role;
+
+                                if ("user".equalsIgnoreCase(item.role())) {
+
+                                        role = ChatModelInputItem.Role.USER;
+
+                                } else if ("model".equalsIgnoreCase(item.role())
+                                                || "assistant".equalsIgnoreCase(item.role())) {
+
+                                        role = ChatModelInputItem.Role.ASSISTANT;
+
+                                } else {
+
+                                        throw new IllegalArgumentException(
+                                                        "Unsupported conversation role: " + item.role());
+                                }
+
+                                input.add(ChatModelInputItem.message(
+                                                role,
+                                                item.content()));
+                        }
+                }
+
+                // Thêm tin nhắn hiện tại của người dùng.
+                input.add(ChatModelInputItem.message(
+                                ChatModelInputItem.Role.USER,
+                                message));
+
+                return input;
+        }
+
+        /**
+         * Chat thông thường, không sử dụng Function Calling.
          */
         public String chat(
                         String message,
                         List<ChatHistoryMessage> history) {
 
-                return geminiClient.generateText(
-                                message,
+                ChatModelRequest request = new ChatModelRequest(
                                 buildSystemInstruction(),
-                                history);
+                                buildConversationInput(message, history),
+                                List.of(),
+                                null,
+                                MAX_OUTPUT_TOKENS);
+
+                ChatModelResponse response = chatModelClient.generate(request);
+
+                if (response.text() == null || response.text().isBlank()) {
+
+                        throw new ChatModelException(
+                                        "AI không trả về câu trả lời.");
+                }
+
+                return response.text();
         }
 
         /**
-         * Kiểm tra Gemini có nhận diện và yêu cầu gọi Function hay không.
-         * Phương thức này chỉ dùng để debug.
+         * Kiểm tra AI có nhận diện và yêu cầu gọi Function hay không.
+         *
+         * Phương thức này chỉ dùng để debug,
+         * không thực thi Function ở Backend.
          */
         public ChatbotToolTestResponse testFunctionCalling(
                         String message,
                         List<ChatHistoryMessage> history) {
 
-                GeminiChatResponse response = geminiClient.generateResponseWithTools(
-                                message,
+                ChatModelRequest request = new ChatModelRequest(
                                 buildSystemInstruction(),
-                                history);
+                                buildConversationInput(message, history),
+                                chatbotToolDefinitions.getTools(),
+                                null,
+                                MAX_OUTPUT_TOKENS);
 
-                List<ChatbotToolTestResponse.FunctionCallInfo> functionCalls = response.extractFunctionCalls()
+                ChatModelResponse response = chatModelClient.generate(request);
+
+                List<ChatbotToolTestResponse.FunctionCallInfo> functionCalls = response.toolCalls()
                                 .stream()
-                                .map(functionCall -> new ChatbotToolTestResponse.FunctionCallInfo(
-                                                functionCall.name(),
-                                                functionCall.args()))
+                                .map(toolCall -> new ChatbotToolTestResponse.FunctionCallInfo(
+                                                toolCall.name(),
+                                                toolCall.arguments()))
                                 .toList();
 
-                String reply = response.extractText();
-
-                String finishReason = null;
-
-                if (response.candidates() != null
-                                && !response.candidates().isEmpty()) {
-
-                        finishReason = response.candidates()
-                                        .get(0)
-                                        .finishReason();
-                }
-
                 return new ChatbotToolTestResponse(
-                                reply,
+                                response.text(),
                                 functionCalls,
-                                finishReason);
+                                response.status());
         }
 
         /**
-         * Chat hoàn chỉnh có sử dụng Function Calling.
+         * Chat hoàn chỉnh sử dụng Function Calling.
          *
-         * Gemini có thể yêu cầu backend thực thi một hoặc nhiều function.
-         * Backend gửi kết quả trở lại Gemini để tạo câu trả lời cuối cùng.
+         * Quy trình:
+         * 1. Gửi câu hỏi đến AI.
+         * 2. Nhận Function Call.
+         * 3. Backend thực thi Function.
+         * 4. Gửi Function Output về AI.
+         * 5. AI tạo câu trả lời cuối cùng.
          *
-         * Đồng thời thu thập dữ liệu sân để frontend hiển thị Court Cards.
+         * Đồng thời thu thập dữ liệu sân để hiển thị Court Cards.
          */
         public ChatbotResponse chatWithTools(
                         String message,
                         List<ChatHistoryMessage> history) {
 
-                // Lưu dữ liệu sân theo ID, tránh trùng lặp.
+                // Lưu Court Cards theo ID để tránh trùng lặp.
                 Map<Long, ChatbotCourtCardResponse> courtCards = new LinkedHashMap<>();
 
                 String systemInstruction = buildSystemInstruction();
 
-                // 1. Xây dựng lịch sử hội thoại.
-                List<GeminiChatRequest.Content> contents = new ArrayList<>();
+                List<ChatModelToolDefinition> tools = chatbotToolDefinitions.getTools();
 
-                if (history != null) {
-                        for (ChatHistoryMessage item : history) {
+                // 1. Tạo request ban đầu.
+                ChatModelRequest request = new ChatModelRequest(
+                                systemInstruction,
+                                buildConversationInput(message, history),
+                                tools,
+                                null,
+                                MAX_OUTPUT_TOKENS);
 
-                                contents.add(new GeminiChatRequest.Content(
-                                                item.role().toLowerCase(Locale.ROOT),
-                                                List.of(
-                                                                new GeminiChatRequest.Part(item.content()))));
-                        }
-                }
-
-                // 2. Thêm câu hỏi hiện tại.
-                contents.add(new GeminiChatRequest.Content(
-                                "user",
-                                List.of(new GeminiChatRequest.Part(message))));
-
-                // 3. Gửi câu hỏi đến Gemini cùng danh sách Tools.
-                GeminiChatResponse response = geminiClient.generateResponseWithToolsUsingContents(
-                                contents,
-                                systemInstruction);
+                // 2. Gọi AI thông qua interface chung.
+                ChatModelResponse response = chatModelClient.generate(request);
 
                 int toolRounds = 0;
 
-                // 4. Xử lý các Function Call mà Gemini yêu cầu.
-                while (response.hasFunctionCalls()
+                // 3. Xử lý các Function Call.
+                while (response.hasToolCalls()
                                 && toolRounds < MAX_TOOL_ROUNDS) {
 
-                        if (response.candidates() == null
-                                        || response.candidates().isEmpty()
-                                        || response.candidates().get(0).content() == null) {
+                        if (!StringUtils.hasText(response.continuationToken())) {
 
-                                throw new GeminiApiException(
-                                                "Gemini không trả về nội dung hợp lệ.");
+                                throw new ChatModelException(
+                                                "AI không trả về continuation token "
+                                                                + "sau khi yêu cầu gọi function.");
                         }
 
-                        // Lấy nội dung phản hồi từ model.
-                        GeminiChatResponse.Content modelContent = response.candidates().get(0).content();
+                        List<ChatModelInputItem> toolOutputs = new ArrayList<>();
 
-                        // Giữ lại functionCall và thoughtSignature.
-                        contents.add(convertModelContent(modelContent));
-
-                        // Chuẩn bị danh sách Function Response.
-                        List<GeminiChatRequest.Part> functionResponseParts = new ArrayList<>();
-
-                        List<FunctionCall> functionCalls = response.extractFunctionCalls();
-
-                        for (FunctionCall functionCall : functionCalls) {
+                        for (ChatModelToolCall toolCall : response.toolCalls()) {
 
                                 Map<String, Object> toolResult;
 
                                 try {
 
-                                        // Backend thực thi function.
+                                        // Backend thực thi Function thông qua Dispatcher.
                                         toolResult = chatbotToolDispatcher.dispatch(
-                                                        functionCall);
+                                                        toolCall);
 
                                 } catch (IllegalArgumentException ex) {
 
-                                        // Trả lỗi tham số/nghiệp vụ có thể xử lý về Gemini.
+                                        // Chuyển lỗi tham số thành Function Output
+                                        // để AI có thể diễn giải cho người dùng.
                                         String errorMessage = ex.getMessage();
 
                                         if (errorMessage == null || errorMessage.isBlank()) {
@@ -205,39 +249,37 @@ public class ChatbotService {
                                                         "message", errorMessage);
                                 }
 
-                                // Thu thập dữ liệu sân từ kết quả backend.
+                                // 4. Thu thập dữ liệu sân từ kết quả Backend.
                                 collectCourtCards(
-                                                functionCall.name(),
-                                                functionCall.args(),
+                                                toolCall.name(),
+                                                toolCall.arguments(),
                                                 toolResult,
                                                 courtCards);
 
-                                // Đóng gói Function Response.
-                                functionResponseParts.add(
-                                                new GeminiChatRequest.Part(
-                                                                null,
-                                                                null,
-                                                                new GeminiChatRequest.FunctionResponse(
-                                                                                functionCall.name(),
-                                                                                toolResult),
-                                                                null));
+                                // 5. Đóng gói kết quả theo hợp đồng trung lập.
+                                toolOutputs.add(
+                                                ChatModelInputItem.toolResult(
+                                                                toolCall.callId(),
+                                                                toolCall.name(),
+                                                                toolResult));
                         }
 
-                        // Gửi Function Response trở lại Gemini.
-                        contents.add(new GeminiChatRequest.Content(
-                                        "user",
-                                        functionResponseParts));
+                        // 6. Gửi Function Output về AI.
+                        // Tiếp tục response trước bằng continuationToken.
+                        ChatModelRequest nextRequest = new ChatModelRequest(
+                                        systemInstruction,
+                                        toolOutputs,
+                                        tools,
+                                        response.continuationToken(),
+                                        MAX_OUTPUT_TOKENS);
 
-                        // 5. Gọi Gemini lần tiếp theo để xử lý kết quả.
-                        response = geminiClient.generateResponseWithToolsUsingContents(
-                                        contents,
-                                        systemInstruction);
+                        response = chatModelClient.generate(nextRequest);
 
                         toolRounds++;
                 }
 
-                // 6. Kiểm tra giới hạn vòng gọi Tool.
-                if (response.hasFunctionCalls()) {
+                // 7. Kiểm tra giới hạn vòng Function Calling.
+                if (response.hasToolCalls()) {
 
                         return new ChatbotResponse(
                                         "Mình chưa thể hoàn tất yêu cầu này. "
@@ -245,70 +287,29 @@ public class ChatbotService {
                                         List.copyOf(courtCards.values()));
                 }
 
-                // 7. Lấy câu trả lời cuối cùng từ Gemini.
-                String reply = response.extractText();
+                // 8. Lấy câu trả lời cuối cùng.
+                String reply = response.text();
 
                 if (reply == null || reply.isBlank()) {
-                        throw new GeminiApiException(
-                                        "Gemini không trả về câu trả lời.");
+
+                        throw new ChatModelException(
+                                        "AI không trả về câu trả lời.");
                 }
 
-                // Trả về cả câu trả lời và danh sách sân.
+                // 9. Trả câu trả lời và Court Cards.
                 return new ChatbotResponse(
                                 reply,
                                 List.copyOf(courtCards.values()));
         }
 
         /**
-         * Chuyển đổi nội dung Model Response sang Request Content.
-         * Giữ nguyên thoughtSignature nếu Gemini trả về.
-         */
-        private GeminiChatRequest.Content convertModelContent(
-                        GeminiChatResponse.Content modelContent) {
-
-                if (modelContent.parts() == null
-                                || modelContent.parts().isEmpty()) {
-
-                        throw new GeminiApiException(
-                                        "Gemini trả về nội dung model rỗng.");
-                }
-
-                List<GeminiChatRequest.Part> parts = new ArrayList<>();
-
-                for (GeminiChatResponse.Part part : modelContent.parts()) {
-
-                        GeminiChatRequest.FunctionCall functionCall = null;
-
-                        if (part.functionCall() != null) {
-
-                                functionCall = new GeminiChatRequest.FunctionCall(
-                                                part.functionCall().name(),
-                                                part.functionCall().args());
-                        }
-
-                        GeminiChatRequest.FunctionResponse functionResponse = null;
-
-                        if (part.functionResponse() != null) {
-
-                                functionResponse = new GeminiChatRequest.FunctionResponse(
-                                                part.functionResponse().name(),
-                                                part.functionResponse().response());
-                        }
-
-                        parts.add(new GeminiChatRequest.Part(
-                                        part.text(),
-                                        functionCall,
-                                        functionResponse,
-                                        part.thoughtSignature()));
-                }
-
-                return new GeminiChatRequest.Content(
-                                "model",
-                                parts);
-        }
-
-        /**
          * Thu thập dữ liệu sân từ kết quả Function.
+         *
+         * searchActiveCourts:
+         * - Lấy danh sách từ key "courts".
+         *
+         * findAvailableCourts:
+         * - Lấy danh sách từ key "availableCourts".
          */
         private void collectCourtCards(
                         String functionName,
@@ -316,7 +317,9 @@ public class ChatbotService {
                         Map<String, Object> toolResult,
                         Map<Long, ChatbotCourtCardResponse> courtCards) {
 
-                if (!Boolean.TRUE.equals(toolResult.get("success"))) {
+                if (toolResult == null
+                                || !Boolean.TRUE.equals(toolResult.get("success"))) {
+
                         return;
                 }
 
@@ -325,10 +328,15 @@ public class ChatbotService {
                 String listKey;
 
                 if ("searchActiveCourts".equals(functionName)) {
+
                         listKey = "courts";
+
                 } else if (availabilitySearch) {
+
                         listKey = "availableCourts";
+
                 } else {
+
                         return;
                 }
 
@@ -354,8 +362,7 @@ public class ChatbotService {
                                 continue;
                         }
 
-                        // Lấy ngày và thời gian từ dữ liệu backend
-                        // hoặc từ tham số function đã được gọi.
+                        // Lấy ngày từ dữ liệu Backend hoặc Function Arguments.
                         LocalDate date = toLocalDate(firstNonNull(
                                         court.get("date"),
                                         toolResult.get("date"),
@@ -407,11 +414,12 @@ public class ChatbotService {
 
                         ChatbotCourtCardResponse existing = courtCards.get(id);
 
-                        // Không ghi đè card đã có thông tin lịch trống
+                        // Không ghi đè card đã có lịch trống
                         // bằng card chỉ chứa thông tin sân cơ bản.
                         if (existing != null
                                         && existing.available() != null
                                         && card.available() == null) {
+
                                 continue;
                         }
 
@@ -426,6 +434,7 @@ public class ChatbotService {
         private Object firstNonNull(Object... values) {
 
                 for (Object value : values) {
+
                         if (value != null) {
                                 return value;
                         }
@@ -445,6 +454,7 @@ public class ChatbotService {
                 }
 
                 try {
+
                         if (value instanceof Number number) {
                                 return number.longValue();
                         }
@@ -452,6 +462,7 @@ public class ChatbotService {
                         return Long.valueOf(value.toString());
 
                 } catch (NumberFormatException ex) {
+
                         return null;
                 }
         }
@@ -463,11 +474,13 @@ public class ChatbotService {
                 }
 
                 try {
+
                         return value instanceof BigDecimal decimal
                                         ? decimal
                                         : new BigDecimal(value.toString());
 
                 } catch (NumberFormatException ex) {
+
                         return null;
                 }
         }
@@ -479,11 +492,13 @@ public class ChatbotService {
                 }
 
                 try {
+
                         return value instanceof LocalDate date
                                         ? date
                                         : LocalDate.parse(value.toString());
 
                 } catch (DateTimeParseException ex) {
+
                         return null;
                 }
         }
@@ -495,11 +510,13 @@ public class ChatbotService {
                 }
 
                 try {
+
                         return value instanceof LocalTime time
                                         ? time
                                         : LocalTime.parse(value.toString());
 
                 } catch (DateTimeParseException ex) {
+
                         return null;
                 }
         }

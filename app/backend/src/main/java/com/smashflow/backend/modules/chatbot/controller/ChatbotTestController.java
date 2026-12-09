@@ -39,8 +39,8 @@ public class ChatbotTestController {
         }
 
         /**
-         * Test khả năng Gemini nhận diện Function Calling.
-         * Chưa thực thi function ở backend.
+         * Test khả năng AI Model nhận diện Function Calling.
+         * Chưa thực thi function ở Backend.
          */
         @PostMapping("/tools/test")
         public ResponseEntity<ChatbotToolTestResponse> testFunctionCalling(
@@ -55,11 +55,8 @@ public class ChatbotTestController {
 
         /**
          * Test luồng Function Calling hoàn chỉnh.
-         * Backend thực thi function và gửi kết quả lại Gemini.
-         *
-         * Response bao gồm:
-         * - reply: câu trả lời cuối cùng.
-         * - courts: danh sách sân có thể hiển thị thành Court Cards.
+         * AI yêu cầu Backend thực thi function,
+         * sau đó nhận kết quả và tạo câu trả lời cuối cùng.
          */
         @PostMapping("/tools/execute")
         public ResponseEntity<ChatbotResponse> executeTools(
