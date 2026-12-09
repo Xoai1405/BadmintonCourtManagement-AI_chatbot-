@@ -37,8 +37,22 @@ public class ChatbotService {
          * Bao gồm System Prompt và FAQ Knowledge đã xác thực.
          */
         private String buildSystemInstruction() {
+                String formattingRules = """
+                                # RESPONSE FORMATTING
+
+                                - Luôn trả lời bằng tiếng Việt.
+                                - Sử dụng Markdown khi phù hợp.
+                                - Dùng **bold** cho tên sân, giá tiền và thông tin quan trọng.
+                                - Sử dụng danh sách khi trình bày nhiều lựa chọn.
+                                - Dùng bảng khi cần so sánh nhiều sân hoặc nhiều mức giá.
+                                - Giữ câu trả lời ngắn gọn, dễ đọc trên giao diện điện thoại.
+                                - Không tự tạo URL hoặc thông tin sân không có trong dữ liệu backend.
+                                - Không sử dụng quá nhiều tiêu đề trong một câu trả lời.
+                                """;
 
                 return ChatbotSystemPrompt.TEXT
+                                + "\n\n"
+                                + formattingRules
                                 + "\n\n"
                                 + "# VERIFIED FAQ KNOWLEDGE\n"
                                 + faqKnowledgeBase.getContent();

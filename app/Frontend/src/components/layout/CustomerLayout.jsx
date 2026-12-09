@@ -12,7 +12,7 @@ export default function CustomerLayout() {
         <Outlet />
       </main>
 
-      {/* <ChatbotButton /> */}
+      <ChatbotButton />
     </div>
   );
 }
