@@ -79,6 +79,8 @@ public class SecurityConfig {
                                                                 "/api/v1/bookings/**",
                                                                 "/api/recurring-bookings/**")
                                                 .hasRole("CUSTOMER")
+                                                .requestMatchers("/api/v1/chatbot/**")
+                                                .hasRole("CUSTOMER")
                                                 .requestMatchers(HttpMethod.POST, "/api/v1/services")
                                                 .hasRole("MANAGER")
                                                 .requestMatchers(HttpMethod.PUT, "/api/v1/services/*")
@@ -90,6 +92,10 @@ public class SecurityConfig {
                                                 .requestMatchers(HttpMethod.POST, "/api/v1/courts")
                                                 .hasRole("MANAGER")
                                                 .requestMatchers(HttpMethod.PATCH, "/api/v1/courts/**")
+                                                .hasRole("MANAGER")
+                                                .requestMatchers(
+                                                                "/api/v1/admin/faqs",
+                                                                "/api/v1/admin/faqs/**")
                                                 .hasRole("MANAGER")
                                                 .requestMatchers(
                                                                 HttpMethod.POST,

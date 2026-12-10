@@ -8,6 +8,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import com.smashflow.backend.modules.chatbot.ai.ChatModelException;
 
 import com.smashflow.backend.modules.booking.single.exception.BookingConflictException;
 import com.smashflow.backend.modules.identity.auth.exception.EmailNotVerifiedException;
@@ -70,5 +71,16 @@ public class GlobalExceptionHandler {
                 .body(Map.of(
                         "code", "EMAIL_NOT_VERIFIED",
                         "message", e.getMessage()));
+    }
+
+    @ExceptionHandler(ChatModelException.class)
+    public ResponseEntity<Map<String, String>> handleChatModel(
+            ChatModelException e) {
+
+        return ResponseEntity
+                .status(HttpStatus.BAD_GATEWAY)
+                .body(Map.of(
+                        "message",
+                        "Dịch vụ AI hiện không khả dụng. Vui lòng thử lại sau."));
     }
 }

@@ -13,6 +13,7 @@ import { bookingApi } from "../../api/bookingApi";
 import AuthRequiredModal from "../../components/auth/AuthRequiredModal";
 import { useAuth } from "../../hooks/useAuth";
 import { getCourtTypeLabel } from "../../utils/CourtUtils";
+import BookingSuccessModal from "../../components/booking/BookingSuccessModal";
 import {
   clearPendingBooking,
   loadPendingBooking,
