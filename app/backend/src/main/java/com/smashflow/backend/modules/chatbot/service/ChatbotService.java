@@ -24,8 +24,8 @@ import com.smashflow.backend.modules.chatbot.dto.request.ChatHistoryMessage;
 import com.smashflow.backend.modules.chatbot.dto.response.ChatbotCourtCardResponse;
 import com.smashflow.backend.modules.chatbot.dto.response.ChatbotResponse;
 import com.smashflow.backend.modules.chatbot.dto.response.ChatbotToolTestResponse;
-import com.smashflow.backend.modules.chatbot.knowledge.FaqKnowledgeBase;
 import com.smashflow.backend.modules.chatbot.prompt.ChatbotSystemPrompt;
+import com.smashflow.backend.modules.faq.service.FaqKnowledgeService;
 import com.smashflow.backend.modules.chatbot.tool.ChatbotToolDefinitions;
 import com.smashflow.backend.modules.chatbot.tool.ChatbotToolDispatcher;
 
@@ -39,7 +39,7 @@ public class ChatbotService {
         private static final int MAX_OUTPUT_TOKENS = 1024;
 
         private final ChatModelClient chatModelClient;
-        private final FaqKnowledgeBase faqKnowledgeBase;
+        private final FaqKnowledgeService faqKnowledgeService;
         private final ChatbotToolDispatcher chatbotToolDispatcher;
         private final ChatbotToolDefinitions chatbotToolDefinitions;
 
@@ -62,12 +62,14 @@ public class ChatbotService {
                                 - Không sử dụng quá nhiều tiêu đề trong một câu trả lời.
                                 """;
 
+                String publishedFaqKnowledge = faqKnowledgeService.getPublishedKnowledge();
+
                 return ChatbotSystemPrompt.TEXT
                                 + "\n\n"
                                 + formattingRules
                                 + "\n\n"
-                                + "# VERIFIED FAQ KNOWLEDGE\n"
-                                + faqKnowledgeBase.getContent();
+                                + "# VERIFIED FAQ KNOWLEDGE FROM DATABASE\n"
+                                + publishedFaqKnowledge;
         }
 
         /**
