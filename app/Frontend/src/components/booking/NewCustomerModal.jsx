@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, X } from 'lucide-react';
+import { staffCreateNewCustomerAccount } from '../../api/staffCreateNewCustomerAccount';
 
 const emptyForm = { fullName: '', phoneNumber: '', email: '' };
 
@@ -70,13 +71,20 @@ export default function NewCustomerModal({ open, onClose, onSubmit }) {
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
+    const payload = {
+    nameCustomer: form.fullName.trim(),
+    phoneNumber: form.phoneNumber.replace(/\D/g, ''),
+    email: form.email.trim(),
+  };
+
     setSubmitting(true);
     try {
-      await onSubmit({
-        fullName: form.fullName.trim(),
-        phoneNumber: form.phoneNumber.replace(/\D/g, ''),
-        email: form.email.trim(),
-      });
+      const createdAccount =
+      await staffCreateNewCustomerAccount.createNewCustomerAccount(payload);
+
+      // Nếu component cha dùng onSubmit để chọn khách vừa tạo / cập nhật danh sách
+    await onSubmit?.(createdAccount);
+    onClose();
     } catch (err) {
       setSubmitError(err.message || 'Không thêm được khách, vui lòng thử lại.');
     } finally {

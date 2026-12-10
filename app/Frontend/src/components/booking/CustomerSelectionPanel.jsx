@@ -2,8 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Search, Plus, CheckCircle2, UserRound } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { staffBookingCreateApi } from '../../api/staffBookingCreateApi';
-// "Khách mới" chưa có API (không thuộc task này) nên tạm dùng mock
-import { mockStaffBookingApi } from '../../mocks/staffBookingMock';
 import NewCustomerModal from './NewCustomerModal';
 
 const formatPhone = (phone = '') => phone.replace(/(\d{4})(\d{3})(\d+)/, '$1 $2 $3');
@@ -25,8 +23,10 @@ export default function CustomerSelectionPanel({ selectedCustomer, onSelect, ref
     try {
       const data = await staffBookingCreateApi.searchCustomers(filters);
       setCustomers(data);
+      return data;
     } catch (error) {
       toast.error(error.message || 'Lỗi tìm kiếm khách hàng');
+      return [];
     } finally {
       setLoading(false);
     }
@@ -49,14 +49,32 @@ export default function CustomerSelectionPanel({ selectedCustomer, onSelect, ref
     fetchCustomers({});
   };
 
-  // Lưu khách mới (tạm dùng mock). Lỗi throw ra để popup hiển thị.
-  const handleCreateCustomer = async (form) => {
-    // isMock: khách chỉ tồn tại trên trình duyệt, chưa lưu DB -> không cho tạo booking thật
-    const created = { ...(await mockStaffBookingApi.createCustomer(form)), isMock: true };
-    toast.success(`Đã thêm khách ${created.fullName} (dữ liệu mock, chưa lưu DB)`);
-    setCustomers((prev) => [created, ...prev]);
-    onSelect(created);
-    setShowNewModal(false);
+  // Modal tạo khách qua API, sau đó truyền dữ liệu khách vừa tạo về đây.
+  const handleCreateCustomer = async (createdAccount) => {
+    const createdCustomer = {
+      userId: createdAccount.id,
+      fullName: createdAccount.name,
+      phoneNumber: createdAccount.phoneNumber,
+      email: createdAccount.email,
+      status: 'ACTIVE',
+      totalBookings: 0,
+      isFrequent: false,
+    };
+
+    setSearchName('');
+    setSearchPhone('');
+    setSearchEmail('');
+    const reloadedCustomers = await fetchCustomers({});
+    const selectedCreatedCustomer = reloadedCustomers.find(
+      (customer) => customer.userId === createdCustomer.userId,
+    ) ?? createdCustomer;
+
+    if (!reloadedCustomers.some((customer) => customer.userId === createdCustomer.userId)) {
+      setCustomers((previousCustomers) => [createdCustomer, ...previousCustomers]);
+    }
+
+    onSelect(selectedCreatedCustomer);
+    toast.success(`Đã thêm khách ${createdCustomer.fullName}`);
   };
 
   const inputClass = 'w-full bg-white border border-gray-200 rounded-lg h-10 px-3 text-sm text-gray-800 outline-none focus:border-[#00C475]';
