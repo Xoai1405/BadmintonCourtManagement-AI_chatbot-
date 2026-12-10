@@ -50,6 +50,7 @@ Dưới đây là thông tin các sân đang có sẵn.
 };
 
 export const chatbotApi = {
+  getSupport: async () => (await axiosClient.get("/api/v1/chatbot/support")).data,
   sendMessage: async (payload) => {
     if (MOCK_MODE) {
       console.log("[Chatbot Mock] Request:", payload);
@@ -62,6 +63,9 @@ export const chatbotApi = {
       {
         message: payload.message,
         history: payload.history ?? [],
+        bookingDraft: payload.bookingDraft ?? null,
+        action: payload.action ?? null,
+        courtId: payload.courtId ?? null,
       }
     );
 

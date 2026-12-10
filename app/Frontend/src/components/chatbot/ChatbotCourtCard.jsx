@@ -37,12 +37,12 @@ function formatTime(value) {
   return value.slice(0, 5);
 }
 
-export default function ChatbotCourtCard({ court }) {
+export default function ChatbotCourtCard({ court, onSelect, disabled }) {
   const [imageError, setImageError] = useState(false);
   const isActive = court.status === "ACTIVE";
 
   const isAvailable = court.available === true;
-  const isUnavailable = court.available === false;
+
 
   const normalPrice = formatVnd(court.priceNormalHour);
   const peakPrice = formatVnd(court.pricePeakHour);
@@ -163,6 +163,12 @@ export default function ChatbotCourtCard({ court }) {
           )}
         </div>
 
+        {onSelect && isActive && (
+          <button type="button" disabled={disabled} onClick={() => onSelect(court)}
+            className="w-full rounded-lg border border-emerald-500 px-3 py-2 text-xs font-semibold text-emerald-700 disabled:opacity-50">
+            {isAvailable && court.date ? "Tiếp tục đặt sân" : "Chọn sân này"}
+          </button>
+        )}
         {/* DETAIL BUTTON */}
         <Link
           to={`/customer/courts/${court.id}`}

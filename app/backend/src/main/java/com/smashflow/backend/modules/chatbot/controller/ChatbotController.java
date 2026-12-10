@@ -19,6 +19,9 @@ import lombok.RequiredArgsConstructor;
 public class ChatbotController {
 
     private final ChatbotService chatbotService;
+    private final com.smashflow.backend.modules.chatbot.service.ChatbotSupportService supportService;
+    @org.springframework.web.bind.annotation.GetMapping("/support")
+    public com.smashflow.backend.modules.chatbot.dto.SupportHandoff support() { return supportService.get("CONTACT_INFO"); }
 
     /**
      * API chat chính thức dành cho khách hàng.
@@ -28,6 +31,6 @@ public class ChatbotController {
             @Valid @RequestBody ChatbotRequest request) {
         return chatbotService.chatWithTools(
                 request.message(),
-                request.history());
+                request.history(), request.bookingDraft(), request.action(), request.courtId());
     }
 }

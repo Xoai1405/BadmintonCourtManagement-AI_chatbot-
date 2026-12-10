@@ -18,10 +18,12 @@ public class ChatbotToolDispatcher {
         private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
 
         private final ChatbotToolService chatbotToolService;
+        private final ChatbotCatalogService catalog;
 
         public ChatbotToolDispatcher(
-                        ChatbotToolService chatbotToolService) {
+                        ChatbotToolService chatbotToolService, ChatbotCatalogService catalog) {
                 this.chatbotToolService = chatbotToolService;
+                this.catalog = catalog;
         }
 
         /**
@@ -49,6 +51,8 @@ public class ChatbotToolDispatcher {
 
                 // Chỉ cho phép những function đã được Backend định nghĩa.
                 return switch (functionName) {
+                        case "searchActiveServices" -> catalog.services();
+                        case "searchActiveDiscounts" -> catalog.discounts();
 
                         case "searchActiveCourts" -> {
 

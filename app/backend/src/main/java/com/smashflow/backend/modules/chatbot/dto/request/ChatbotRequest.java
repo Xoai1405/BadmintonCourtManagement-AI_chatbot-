@@ -10,7 +10,10 @@ public record ChatbotRequest(
 
         @NotBlank @Size(max = 2000) String message,
 
-        @Size(max = 10) List<@Valid ChatHistoryMessage> history
+        @Size(max = 10) List<@Valid ChatHistoryMessage> history,
+        @Valid com.smashflow.backend.modules.chatbot.dto.BookingDraft bookingDraft,
+        @jakarta.validation.constraints.Pattern(regexp = "SELECT_COURT|CANCEL|SUPPORT") String action,
+        Long courtId
 
 ) {
     public ChatbotRequest {

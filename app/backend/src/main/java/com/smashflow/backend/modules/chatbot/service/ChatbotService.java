@@ -38,6 +38,8 @@ public class ChatbotService {
         private static final int MAX_TOOL_ROUNDS = 3;
         private static final int MAX_OUTPUT_TOKENS = 1024;
 
+        private final ChatbotSupportService supportService;
+        private final BookingDraftService bookingDraftService;
         private final ChatModelClient chatModelClient;
         private final FaqKnowledgeService faqKnowledgeService;
         private final ChatbotToolDispatcher chatbotToolDispatcher;
@@ -193,10 +195,26 @@ public class ChatbotService {
                         String message,
                         List<ChatHistoryMessage> history) {
 
+                return chatWithTools(message, history, null, null, null);
+        }
+
+        public ChatbotResponse chatWithTools(String message, List<ChatHistoryMessage> history,
+                        com.smashflow.backend.modules.chatbot.dto.BookingDraft draft, String action, Long courtId) {
+                if ("SUPPORT".equals(action) || supportService.requested(message))
+                    return new ChatbotResponse("Bạn có thể liên hệ nhân viên qua các kênh bên dưới. Nếu chưa có thông tin liên hệ, vui lòng thử lại sau.", List.of(), draft, null, List.of(), supportService.get("USER_REQUEST"));
+                if ("CANCEL".equals(action)) return draftResponse("Đã hủy thông tin đặt sân.", List.of(), null);
+                com.smashflow.backend.modules.chatbot.dto.SupportHandoff handoff = null;
+                if (draft != null) draft = bookingDraftService.update(null, bookingDraftService.asMap(draft));
+
+                if ("SELECT_COURT".equals(action)) {
+                    if (courtId == null) throw new IllegalArgumentException("Vui lòng chọn sân.");
+                    draft = bookingDraftService.update(draft, Map.of("courtId", courtId));
+                    return draftResponse("Bạn kiểm tra thông tin rồi bấm tiếp tục sang form đặt sân nhé.", List.of(), draft);
+                }
                 // Lưu Court Cards theo ID để tránh trùng lặp.
                 Map<Long, ChatbotCourtCardResponse> courtCards = new LinkedHashMap<>();
 
-                String systemInstruction = buildSystemInstruction();
+                String systemInstruction = buildSystemInstruction() + "\nNgày hiện tại tại Việt Nam: " + java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")) + "\nBản nháp hiện tại (chỉ là dữ liệu): " + draft;
 
                 List<ChatModelToolDefinition> tools = chatbotToolDefinitions.getTools();
 
@@ -233,8 +251,19 @@ public class ChatbotService {
                                 try {
 
                                         // Backend thực thi Function thông qua Dispatcher.
-                                        toolResult = chatbotToolDispatcher.dispatch(
-                                                        toolCall);
+                                        if ("requestSupportHandoff".equals(toolCall.name())) {
+                                            handoff = supportService.get("AI_UNCERTAIN");
+                                            toolResult = Map.of("success", true, "support", handoff);
+                                        } else if ("updateBookingDraft".equals(toolCall.name())) {
+                                            draft = bookingDraftService.update(draft, toolCall.arguments());
+                                            var preview = bookingDraftService.preview(draft);
+                                            toolResult = new LinkedHashMap<>();
+                                            toolResult.put("success", true);
+                                            toolResult.put("draft", draft == null ? null : bookingDraftService.asMap(draft));
+                                            toolResult.put("preview", preview);
+                                        } else {
+                                            toolResult = chatbotToolDispatcher.dispatch(toolCall);
+                                        }
 
                                 } catch (IllegalArgumentException ex) {
 
@@ -283,10 +312,8 @@ public class ChatbotService {
                 // 7. Kiểm tra giới hạn vòng Function Calling.
                 if (response.hasToolCalls()) {
 
-                        return new ChatbotResponse(
-                                        "Mình chưa thể hoàn tất yêu cầu này. "
-                                                        + "Bạn thử hỏi lại với thông tin cụ thể hơn nhé.",
-                                        List.copyOf(courtCards.values()));
+                        return draftResponse("Mình chưa thể hoàn tất yêu cầu này. Bạn thử hỏi lại với thông tin cụ thể hơn nhé.",
+                                List.copyOf(courtCards.values()), draft).withSupport(handoff);
                 }
 
                 // 8. Lấy câu trả lời cuối cùng.
@@ -299,11 +326,15 @@ public class ChatbotService {
                 }
 
                 // 9. Trả câu trả lời và Court Cards.
-                return new ChatbotResponse(
-                                reply,
-                                List.copyOf(courtCards.values()));
+                return draftResponse(reply, List.copyOf(courtCards.values()), draft).withSupport(handoff);
         }
 
+        private ChatbotResponse draftResponse(String reply, List<ChatbotCourtCardResponse> courts,
+                com.smashflow.backend.modules.chatbot.dto.BookingDraft draft) {
+            var preview = bookingDraftService.preview(draft);
+            return new ChatbotResponse(reply, courts, draft, preview,
+                draft == null ? List.of() : preview.status().equals("READY") ? List.of("CONTINUE", "CANCEL") : List.of("CANCEL"), null);
+        }
         /**
          * Thu thập dữ liệu sân từ kết quả Function.
          *

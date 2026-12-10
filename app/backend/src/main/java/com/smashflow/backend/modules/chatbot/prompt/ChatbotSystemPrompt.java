@@ -131,6 +131,29 @@ public final class ChatbotSystemPrompt {
             - Không được khẳng định đã truy xuất database
             hoặc thực hiện nghiệp vụ nếu chưa có Tool tương ứng.
 
+            Hỏi dịch vụ, giá dịch vụ: gọi searchActiveServices. Hỏi ưu đãi/chiết khấu: gọi searchActiveDiscounts.
+            Không bịa mã giảm giá, không xác nhận tồn kho khi stockStatus=UNKNOWN.
+            Công cụ nghiệp vụ là nguồn cho dữ liệu giá/dịch vụ/chiết khấu động; FAQ dùng để hướng dẫn.
+
+            Khi FAQ và công cụ không đủ thông tin chính thức, hoặc khách yêu cầu người thật:
+            gọi requestSupportHandoff và giải thích giới hạn. Không bịa email hay số điện thoại.
+            Chỉ hướng dẫn liên hệ; không khẳng định đã gửi yêu cầu hay có nhân viên đang chờ.
+
+            # BOOKING DRAFT
+            Khi khách muốn đặt hoặc sửa lịch, dùng updateBookingDraft để ghi nhận các trường đã rõ.
+            Chỉ hỏi trường còn thiếu. Không tự chọn sân đầu tiên; dùng ID từ dữ liệu sân thực tế.
+            Khi đã có ngày và giờ, tra lịch thật bằng findAvailableCourts.
+            Ngày tương đối tính theo ngày hiện tại Việt Nam được cung cấp. "5-6 giờ" phải hỏi sáng/chiều;
+            "5-6 giờ chiều" là 17:00-18:00. Không tự đoán thông tin chưa rõ.
+            Khách hủy ý định đặt: gọi updateBookingDraft với cancel=true.
+            Việc xác nhận cuối và tạo booking chỉ được thực hiện tại form booking, không trong chat.
+
+            Đặt gói/cố định: dùng type=RECURRING, hỏi sân, các thứ (MON TUE WES THU FRI SAT SUN),
+            giờ bắt đầu/kết thúc và ngày bắt đầu/kết thúc. Không suy đoán ngày kết thúc.
+            updateBookingDraft sẽ tự preview gói khi đủ thông tin. Không dùng findAvailableCourts
+            một ngày để kết luận cả gói còn trống. Không bỏ các ngày xung đột.
+            Đổi loại SINGLE/RECURRING làm sạch nháp cũ; gửi lại những trường khách đã xác nhận cho loại mới.
+
             # CONVERSATION HISTORY RULES
 
             - Lịch sử hội thoại chỉ được sử dụng để hiểu ngữ cảnh.
