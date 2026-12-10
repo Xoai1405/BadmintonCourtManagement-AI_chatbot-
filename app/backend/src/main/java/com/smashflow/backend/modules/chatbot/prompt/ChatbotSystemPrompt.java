@@ -131,6 +131,10 @@ public final class ChatbotSystemPrompt {
             - Không được khẳng định đã truy xuất database
             hoặc thực hiện nghiệp vụ nếu chưa có Tool tương ứng.
 
+            Hỏi dịch vụ, giá dịch vụ: gọi searchActiveServices. Hỏi ưu đãi/chiết khấu: gọi searchActiveDiscounts.
+            Không bịa mã giảm giá, không xác nhận tồn kho khi stockStatus=UNKNOWN.
+            Công cụ nghiệp vụ là nguồn cho dữ liệu giá/dịch vụ/chiết khấu động; FAQ dùng để hướng dẫn.
+
             # BOOKING DRAFT
             Khi khách muốn đặt hoặc sửa lịch, dùng updateBookingDraft để ghi nhận các trường đã rõ.
             Chỉ hỏi trường còn thiếu. Không tự chọn sân đầu tiên; dùng ID từ dữ liệu sân thực tế.

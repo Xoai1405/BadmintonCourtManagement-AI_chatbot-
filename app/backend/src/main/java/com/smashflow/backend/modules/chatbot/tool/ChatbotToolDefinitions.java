@@ -23,7 +23,9 @@ public class ChatbotToolDefinitions {
 
         return List.of(
                 searchActiveCourts(),
-                findAvailableCourts(), updateBookingDraft());
+                findAvailableCourts(), updateBookingDraft(),
+                catalogTool("searchActiveServices", "Tra dịch vụ hoạt động và đơn giá thật. Tồn kho chưa được quản lý, không khẳng định còn hàng."),
+                catalogTool("searchActiveDiscounts", "Tra các mốc chiết khấu gói đang hoạt động. Không phải mã giảm giá; giá áp dụng lấy từ preview gói."));
     }
 
     /**
@@ -100,4 +102,6 @@ public class ChatbotToolDefinitions {
                 "endDate", Map.of("type", List.of("string", "null"), "description", "YYYY-MM-DD"),
                 "daysOfWeek", Map.of("type", "array", "maxItems", 7, "items", Map.of("type", "string", "enum", List.of("MON", "TUE", "WES", "THU", "FRI", "SAT", "SUN"))),
                 "cancel", Map.of("type", "boolean")), "additionalProperties", false), false);
+    }    private ChatModelToolDefinition catalogTool(String name, String description) {
+        return new ChatModelToolDefinition(name, description, Map.of("type", "object", "properties", Map.of(), "additionalProperties", false), false);
     }}
