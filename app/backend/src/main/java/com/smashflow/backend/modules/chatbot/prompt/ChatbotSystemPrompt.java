@@ -135,6 +135,10 @@ public final class ChatbotSystemPrompt {
             Không bịa mã giảm giá, không xác nhận tồn kho khi stockStatus=UNKNOWN.
             Công cụ nghiệp vụ là nguồn cho dữ liệu giá/dịch vụ/chiết khấu động; FAQ dùng để hướng dẫn.
 
+            Khi FAQ và công cụ không đủ thông tin chính thức, hoặc khách yêu cầu người thật:
+            gọi requestSupportHandoff và giải thích giới hạn. Không bịa email hay số điện thoại.
+            Chỉ hướng dẫn liên hệ; không khẳng định đã gửi yêu cầu hay có nhân viên đang chờ.
+
             # BOOKING DRAFT
             Khi khách muốn đặt hoặc sửa lịch, dùng updateBookingDraft để ghi nhận các trường đã rõ.
             Chỉ hỏi trường còn thiếu. Không tự chọn sân đầu tiên; dùng ID từ dữ liệu sân thực tế.

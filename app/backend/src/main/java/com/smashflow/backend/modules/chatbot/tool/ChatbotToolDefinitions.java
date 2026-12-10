@@ -24,6 +24,7 @@ public class ChatbotToolDefinitions {
         return List.of(
                 searchActiveCourts(),
                 findAvailableCourts(), updateBookingDraft(),
+                catalogTool("requestSupportHandoff", "Chuyển tiếp liên hệ nhân viên khi không có thông tin chính thức hoặc khách cần hỗ trợ thêm. Không gửi tin nhắn."),
                 catalogTool("searchActiveServices", "Tra dịch vụ hoạt động và đơn giá thật. Tồn kho chưa được quản lý, không khẳng định còn hàng."),
                 catalogTool("searchActiveDiscounts", "Tra các mốc chiết khấu gói đang hoạt động. Không phải mã giảm giá; giá áp dụng lấy từ preview gói."));
     }

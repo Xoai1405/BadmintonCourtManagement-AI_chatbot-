@@ -38,6 +38,7 @@ public class ChatbotService {
         private static final int MAX_TOOL_ROUNDS = 3;
         private static final int MAX_OUTPUT_TOKENS = 1024;
 
+        private final ChatbotSupportService supportService;
         private final BookingDraftService bookingDraftService;
         private final ChatModelClient chatModelClient;
         private final FaqKnowledgeService faqKnowledgeService;
@@ -199,8 +200,12 @@ public class ChatbotService {
 
         public ChatbotResponse chatWithTools(String message, List<ChatHistoryMessage> history,
                         com.smashflow.backend.modules.chatbot.dto.BookingDraft draft, String action, Long courtId) {
-                if (draft != null) draft = bookingDraftService.update(null, bookingDraftService.asMap(draft));
+                if ("SUPPORT".equals(action) || supportService.requested(message))
+                    return new ChatbotResponse("Bạn có thể liên hệ nhân viên qua các kênh bên dưới. Nếu chưa có thông tin liên hệ, vui lòng thử lại sau.", List.of(), draft, null, List.of(), supportService.get("USER_REQUEST"));
                 if ("CANCEL".equals(action)) return draftResponse("Đã hủy thông tin đặt sân.", List.of(), null);
+                com.smashflow.backend.modules.chatbot.dto.SupportHandoff handoff = null;
+                if (draft != null) draft = bookingDraftService.update(null, bookingDraftService.asMap(draft));
+
                 if ("SELECT_COURT".equals(action)) {
                     if (courtId == null) throw new IllegalArgumentException("Vui lòng chọn sân.");
                     draft = bookingDraftService.update(draft, Map.of("courtId", courtId));
@@ -246,7 +251,10 @@ public class ChatbotService {
                                 try {
 
                                         // Backend thực thi Function thông qua Dispatcher.
-                                        if ("updateBookingDraft".equals(toolCall.name())) {
+                                        if ("requestSupportHandoff".equals(toolCall.name())) {
+                                            handoff = supportService.get("AI_UNCERTAIN");
+                                            toolResult = Map.of("success", true, "support", handoff);
+                                        } else if ("updateBookingDraft".equals(toolCall.name())) {
                                             draft = bookingDraftService.update(draft, toolCall.arguments());
                                             var preview = bookingDraftService.preview(draft);
                                             toolResult = new LinkedHashMap<>();
@@ -304,10 +312,8 @@ public class ChatbotService {
                 // 7. Kiểm tra giới hạn vòng Function Calling.
                 if (response.hasToolCalls()) {
 
-                        return new ChatbotResponse(
-                                        "Mình chưa thể hoàn tất yêu cầu này. "
-                                                        + "Bạn thử hỏi lại với thông tin cụ thể hơn nhé.",
-                                        List.copyOf(courtCards.values()));
+                        return draftResponse("Mình chưa thể hoàn tất yêu cầu này. Bạn thử hỏi lại với thông tin cụ thể hơn nhé.",
+                                List.copyOf(courtCards.values()), draft).withSupport(handoff);
                 }
 
                 // 8. Lấy câu trả lời cuối cùng.
@@ -320,14 +326,14 @@ public class ChatbotService {
                 }
 
                 // 9. Trả câu trả lời và Court Cards.
-                return draftResponse(reply, List.copyOf(courtCards.values()), draft);
+                return draftResponse(reply, List.copyOf(courtCards.values()), draft).withSupport(handoff);
         }
 
         private ChatbotResponse draftResponse(String reply, List<ChatbotCourtCardResponse> courts,
                 com.smashflow.backend.modules.chatbot.dto.BookingDraft draft) {
             var preview = bookingDraftService.preview(draft);
             return new ChatbotResponse(reply, courts, draft, preview,
-                draft == null ? List.of() : preview.status().equals("READY") ? List.of("CONTINUE", "CANCEL") : List.of("CANCEL"));
+                draft == null ? List.of() : preview.status().equals("READY") ? List.of("CONTINUE", "CANCEL") : List.of("CANCEL"), null);
         }
         /**
          * Thu thập dữ liệu sân từ kết quả Function.

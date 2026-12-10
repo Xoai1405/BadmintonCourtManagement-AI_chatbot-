@@ -114,6 +114,7 @@ export default function ChatbotWindow({ isOpen, onClose }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [draft, setDraft] = useState(() => loadChatbotDraft(user?.id));
+  const [support, setSupport] = useState(null);
   const [preview, setPreview] = useState(null);
   const [messages, setMessages] = useState([createWelcomeMessage()]);
 
@@ -149,7 +150,7 @@ export default function ChatbotWindow({ isOpen, onClose }) {
   const resetConversation = () => {
     if (isSending) return;
 
-    clearChatbotDrafts(); setDraft(null); setPreview(null);
+    clearChatbotDrafts(); setDraft(null); setPreview(null); setSupport(null);
     setMessages([createWelcomeMessage()]);
     setInput("");
   };
@@ -213,6 +214,7 @@ export default function ChatbotWindow({ isOpen, onClose }) {
         throw new Error("Chatbot không trả về nội dung.");
       }
 
+      setSupport(response.supportHandoff || null);
       setDraft(response.bookingDraft || null);
       setPreview(response.bookingPreview || null);
       saveChatbotDraft(user?.id, response.bookingDraft);
@@ -229,6 +231,7 @@ export default function ChatbotWindow({ isOpen, onClose }) {
     } catch (error) {
       if (!active.current) return;
       console.error("Chatbot send message error:", error);
+      try { setSupport(await chatbotApi.getSupport()); } catch { setSupport({ status: "UNAVAILABLE" }); }
 
       setMessages((previous) => [
         ...previous.map((item) =>
@@ -455,6 +458,14 @@ export default function ChatbotWindow({ isOpen, onClose }) {
         <div ref={messagesEndRef} />
       </div>
 
+      {support && (
+        <div className="border-t bg-amber-50 p-3 text-xs" aria-label="Liên hệ nhân viên">
+          <strong>Hỗ trợ nhân viên</strong>
+          {support.email && <a className="ml-3 underline" href={`mailto:${support.email}`}>Email: {support.email}</a>}
+          {support.phone && <a className="ml-3 underline" href={`tel:${support.phone}`}>Gọi: {support.phone}</a>}
+          {!support.email && !support.phone && <p>Chưa có thông tin liên hệ chính thức. Vui lòng thử lại sau.</p>}
+        </div>
+      )}
       {draft && (
         <div className="max-h-48 overflow-y-auto border-t bg-emerald-50 p-3 text-xs text-emerald-900" aria-label="Thông tin đặt sân">
           <strong>Thông tin đặt sân</strong>
@@ -471,6 +482,8 @@ export default function ChatbotWindow({ isOpen, onClose }) {
           <button type="button" disabled={isSending} className="ml-3 underline" onClick={() => sendMessage("Hủy thông tin đặt sân", { action: "CANCEL" })}>Hủy bản nháp</button>
         </div>
       )}
+      <button type="button" disabled={isSending} className="border-t px-3 py-1 text-xs text-emerald-700 underline"
+        onClick={() => sendMessage("Tôi muốn liên hệ nhân viên", { action: "SUPPORT" })}>Liên hệ nhân viên</button>
       {/* INPUT */}
       <form
         onSubmit={handleSendMessage}
