@@ -1,0 +1,12 @@
+# Local credentials and environment configuration
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Spring application configuration (keep Maven wrapper properties tracked)
+application*.properties
+
+# Machine-specific development configuration
+/app/.vscode/settings.json
+/app/docker-compose.yml
