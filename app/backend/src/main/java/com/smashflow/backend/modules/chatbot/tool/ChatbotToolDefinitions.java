@@ -23,7 +23,7 @@ public class ChatbotToolDefinitions {
 
         return List.of(
                 searchActiveCourts(),
-                findAvailableCourts());
+                findAvailableCourts(), updateBookingDraft());
     }
 
     /**
@@ -87,4 +87,14 @@ public class ChatbotToolDefinitions {
                 parameters,
                 false);
     }
-}
+    private ChatModelToolDefinition updateBookingDraft() {
+        return new ChatModelToolDefinition("updateBookingDraft",
+            "Ghi nhận hoặc sửa thông tin đặt sân khách cung cấp. Chỉ gửi các trường thay đổi; null xóa trường. Không tạo booking. cancel=true hủy nháp.",
+            Map.of("type", "object", "properties", Map.of(
+                "type", Map.of("type", "string", "enum", List.of("SINGLE")),
+                "courtId", Map.of("type", List.of("integer", "null")),
+                "bookingDate", Map.of("type", List.of("string", "null"), "description", "YYYY-MM-DD"),
+                "startTime", Map.of("type", List.of("string", "null"), "description", "HH:mm"),
+                "endTime", Map.of("type", List.of("string", "null"), "description", "HH:mm"),
+                "cancel", Map.of("type", "boolean")), "additionalProperties", false), false);
+    }}

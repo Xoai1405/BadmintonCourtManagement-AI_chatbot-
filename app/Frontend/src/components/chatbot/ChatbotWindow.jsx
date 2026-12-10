@@ -1,3 +1,6 @@
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../hooks/useAuth";
+import { loadChatbotDraft, saveChatbotDraft, clearChatbotDrafts, draftNavigationState } from "../../utils/chatbotBookingDraft";
 import { useEffect, useRef, useState } from "react";
 import {
   Bot,
@@ -6,7 +9,6 @@ import {
   RotateCcw,
   Sparkles,
   LoaderCircle,
-  AlertCircle,
   Search,
   CalendarCheck,
   BadgeDollarSign,
@@ -108,11 +110,20 @@ function getErrorMessage(error) {
 }
 
 export default function ChatbotWindow({ isOpen, onClose }) {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [draft, setDraft] = useState(() => loadChatbotDraft(user?.id));
+  const [preview, setPreview] = useState(null);
   const [messages, setMessages] = useState([createWelcomeMessage()]);
 
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
 
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
 
@@ -137,6 +148,7 @@ export default function ChatbotWindow({ isOpen, onClose }) {
   const resetConversation = () => {
     if (isSending) return;
 
+    clearChatbotDrafts(); setDraft(null); setPreview(null);
     setMessages([createWelcomeMessage()]);
     setInput("");
   };
@@ -149,7 +161,7 @@ export default function ChatbotWindow({ isOpen, onClose }) {
    */
   const sendMessage = async (
     rawMessage,
-    { retryUserMessageId = null } = {},
+    { retryUserMessageId = null, action = null, courtId = null, bookingDraft = draft } = {},
   ) => {
     const message = rawMessage.trim();
 
@@ -190,15 +202,19 @@ export default function ChatbotWindow({ isOpen, onClose }) {
     try {
       const response = await chatbotApi.sendMessage({
         message,
-        history,
+        history, bookingDraft, action, courtId,
       });
 
+      if (!active.current) return;
       const reply = response?.reply?.trim();
 
       if (!reply) {
         throw new Error("Chatbot không trả về nội dung.");
       }
 
+      setDraft(response.bookingDraft || null);
+      setPreview(response.bookingPreview || null);
+      saveChatbotDraft(user?.id, response.bookingDraft);
       // Lấy danh sách sân từ backend.
       const courts = Array.isArray(response?.courts) ? response.courts : [];
 
@@ -210,6 +226,7 @@ export default function ChatbotWindow({ isOpen, onClose }) {
         }),
       ]);
     } catch (error) {
+      if (!active.current) return;
       console.error("Chatbot send message error:", error);
 
       setMessages((previous) => [
@@ -221,6 +238,7 @@ export default function ChatbotWindow({ isOpen, onClose }) {
           includeInHistory: false,
           retryText: message,
           retryUserMessageId: userMessageId,
+          retryOptions: { action, courtId, bookingDraft },
         }),
       ]);
     } finally {
@@ -356,7 +374,11 @@ export default function ChatbotWindow({ isOpen, onClose }) {
                   item.courts.length > 0 && (
                     <div className="mt-3 grid w-full gap-3">
                       {item.courts.map((court) => (
-                        <ChatbotCourtCard key={court.id} court={court} />
+                        <ChatbotCourtCard key={court.id} court={court} disabled={isSending}
+                          onSelect={(selected) => sendMessage(`Tôi chọn ${selected.name}.`, {
+                            action: "SELECT_COURT", courtId: selected.id,
+                            bookingDraft: draft?.type === "RECURRING" ? draft : selected.date ? { type: "SINGLE", bookingDate: selected.date, startTime: selected.startTime, endTime: selected.endTime } : draft,
+                          })} />
                       ))}
                     </div>
                   )}
@@ -368,6 +390,7 @@ export default function ChatbotWindow({ isOpen, onClose }) {
                     disabled={isSending}
                     onClick={() =>
                       sendMessage(item.retryText, {
+                        ...item.retryOptions,
                         retryUserMessageId: item.retryUserMessageId,
                       })
                     }
@@ -431,6 +454,20 @@ export default function ChatbotWindow({ isOpen, onClose }) {
         <div ref={messagesEndRef} />
       </div>
 
+      {draft && (
+        <div className="max-h-48 overflow-y-auto border-t bg-emerald-50 p-3 text-xs text-emerald-900" aria-label="Thông tin đặt sân">
+          <strong>Thông tin đặt sân</strong>
+          <p>Sân: {preview?.details?.name || draft.courtId || "Chưa chọn"}</p>
+          <p>{draft.bookingDate} · {draft.startTime || "?"}–{draft.endTime || "?"}</p>
+          <p>{preview?.message || "Tiếp tục bổ sung thông tin trong chat."}</p>
+          {preview?.details?.totalPrice != null && <p>Giá tham khảo: {Number(preview.details.totalPrice).toLocaleString("vi-VN")}đ</p>}
+          {preview?.status === "READY" && <button type="button" disabled={isSending} className="mt-2 rounded bg-emerald-600 px-3 py-2 text-white"
+            onClick={() => { saveChatbotDraft(user?.id, draft); navigate(`/customer/courts/${draft.courtId}`, { state: draftNavigationState(user?.id, draft) }); onClose(); }}>
+            Tiếp tục đặt sân
+          </button>}
+          <button type="button" disabled={isSending} className="ml-3 underline" onClick={() => sendMessage("Hủy thông tin đặt sân", { action: "CANCEL" })}>Hủy bản nháp</button>
+        </div>
+      )}
       {/* INPUT */}
       <form
         onSubmit={handleSendMessage}

@@ -28,6 +28,6 @@ public class ChatbotController {
             @Valid @RequestBody ChatbotRequest request) {
         return chatbotService.chatWithTools(
                 request.message(),
-                request.history());
+                request.history(), request.bookingDraft(), request.action(), request.courtId());
     }
 }

@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 
 import RoleRoute from "./RoleRoute";
@@ -73,6 +73,7 @@ function HomeRedirect() {
 }
 
 export default function AppRoutes() {
+  const location = useLocation();
   return (
     <Routes>
       {/* PUBLIC */}
@@ -87,7 +88,7 @@ export default function AppRoutes() {
       <Route element={<RoleRoute allowedRoles={["CUSTOMER"]} allowGuest />}>
         <Route element={<CustomerLayout />}>
           <Route path="/customer/courts" element={<CourtList />} />
-          <Route path="/customer/courts/:id" element={<CourtDetail />} />
+          <Route path="/customer/courts/:id" element={<CourtDetail key={location.key} />} />
           <Route
             path="/customer/courts/:id/confirm"
             element={<BookingConfirm />}

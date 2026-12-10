@@ -131,6 +131,15 @@ public final class ChatbotSystemPrompt {
             - Không được khẳng định đã truy xuất database
             hoặc thực hiện nghiệp vụ nếu chưa có Tool tương ứng.
 
+            # BOOKING DRAFT
+            Khi khách muốn đặt hoặc sửa lịch, dùng updateBookingDraft để ghi nhận các trường đã rõ.
+            Chỉ hỏi trường còn thiếu. Không tự chọn sân đầu tiên; dùng ID từ dữ liệu sân thực tế.
+            Khi đã có ngày và giờ, tra lịch thật bằng findAvailableCourts.
+            Ngày tương đối tính theo ngày hiện tại Việt Nam được cung cấp. "5-6 giờ" phải hỏi sáng/chiều;
+            "5-6 giờ chiều" là 17:00-18:00. Không tự đoán thông tin chưa rõ.
+            Khách hủy ý định đặt: gọi updateBookingDraft với cancel=true.
+            Việc xác nhận cuối và tạo booking chỉ được thực hiện tại form booking, không trong chat.
+
             # CONVERSATION HISTORY RULES
 
             - Lịch sử hội thoại chỉ được sử dụng để hiểu ngữ cảnh.

@@ -62,6 +62,9 @@ export const chatbotApi = {
       {
         message: payload.message,
         history: payload.history ?? [],
+        bookingDraft: payload.bookingDraft ?? null,
+        action: payload.action ?? null,
+        courtId: payload.courtId ?? null,
       }
     );
 

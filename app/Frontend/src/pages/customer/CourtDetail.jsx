@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { resolveChatbotDraft, selectDraftSlots, vietnamDate } from "../../utils/chatbotBookingDraft";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -29,7 +30,7 @@ function isPastSlot(selectedDate, startTime, now) {
   const [year, month, day] = selectedDate.split("-").map(Number);
   const [hour, minute] = startTime.split(":").map(Number);
 
-  const slotStart = new Date(year, month - 1, day, hour, minute, 0);
+  const slotStart = new Date(`${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+07:00`);
 
   return slotStart <= now;
 }
@@ -43,9 +44,11 @@ export default function CourtDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const [chatDraft] = useState(() => { const d = resolveChatbotDraft(user?.id, location.state); return d?.type === "SINGLE" && Number(d.courtId) === Number(id) ? d : null; });
+  const draftApplied = useRef(false);
   const [guestNoticeDismissed, setGuestNoticeDismissed] = useState(false);
-  const [selectedDate, setSelectedDate] = useState("");
+  const [selectedDate, setSelectedDate] = useState(chatDraft?.bookingDate || "");
   const [now, setNow] = useState(null);
 
   //Cập nhật thời gian mỗi 30s
@@ -56,7 +59,7 @@ export default function CourtDetail() {
       setNow(currentTime);
 
       if (!selectedDate) {
-        setSelectedDate(toDateInputValue(currentTime));
+        setSelectedDate(vietnamDate(currentTime));
       }
     };
 
@@ -80,23 +83,38 @@ export default function CourtDetail() {
       return;
     }
 
+    let cancelled = false;
     const fetchAvailability = async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+      setSelectedSlots([]);
       try {
         setSlotLoading(true);
         setSlotError("");
 
         const data = await courtApi.getAvailability(id, selectedDate);
 
+        if (cancelled) return;
         setTimeSlots(data.slots);
+        if (!draftApplied.current && chatDraft) {
+          draftApplied.current = true;
+          if (chatDraft.bookingDate === selectedDate && Number(chatDraft.courtId) === Number(id)) {
+            const ids = selectDraftSlots(data.slots, chatDraft);
+            setSelectedSlots(ids || []);
+            setSelectionError(ids ? "" : `Khung giờ mong muốn ${chatDraft.startTime}–${chatDraft.endTime} ngày ${chatDraft.bookingDate} không còn khả dụng. Vui lòng chọn lại.`);
+          }
+        }
       } catch (err) {
+        if (cancelled) return;
         setSlotError(err.message || "Không thể tải các khung giờ");
       } finally {
-        setSlotLoading(false);
+        if (!cancelled) setSlotLoading(false);
       }
     };
 
     fetchAvailability();
-  }, [id, selectedDate]);
+    return () => { cancelled = true; };
+  }, [id, selectedDate, chatDraft]);
   const [court, setCourt] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -110,6 +128,7 @@ export default function CourtDetail() {
     }
   };
   const handleCreateBooking = () => {
+    if (slotLoading || !selectedSlots.length) return;
     if (!isContinuousSelection) {
       setSelectionError("Vui lòng chọn các khung giờ liên tiếp.");
       return;

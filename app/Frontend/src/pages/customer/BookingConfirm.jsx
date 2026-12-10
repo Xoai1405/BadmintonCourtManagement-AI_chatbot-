@@ -1,3 +1,4 @@
+import { clearChatbotDrafts } from "../../utils/chatbotBookingDraft";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
@@ -94,6 +95,7 @@ export default function BookingConfirm() {
       });
 
       clearPendingBooking();
+      clearChatbotDrafts();
       // bookingResult là dữ liệu thật backend trả về:
       // bookingCode, totalAmount, expireAt, PENDING...
       setBookingResult(booking);
@@ -131,6 +133,7 @@ export default function BookingConfirm() {
 
     if (loggedInUser?.role && loggedInUser.role !== "CUSTOMER") {
       clearPendingBooking();
+      clearChatbotDrafts();
       navigate("/", { replace: true });
       return;
     }
