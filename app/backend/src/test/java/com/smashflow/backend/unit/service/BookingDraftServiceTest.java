@@ -10,7 +10,7 @@ import com.smashflow.backend.modules.chatbot.tool.ChatbotToolService;
 
 class BookingDraftServiceTest {
     private final ChatbotToolService tools = mock(ChatbotToolService.class);
-    private final BookingDraftService service = new BookingDraftService(tools);
+    private final BookingDraftService service = new BookingDraftService(tools, mock(com.smashflow.backend.modules.booking.recurring.service.RecurringBookingService.class));
     private final String date = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(2).toString();
 
     @Test void collectsAcrossTurnsAndReportsMissingCourt() {

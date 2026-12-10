@@ -140,6 +140,12 @@ public final class ChatbotSystemPrompt {
             Khách hủy ý định đặt: gọi updateBookingDraft với cancel=true.
             Việc xác nhận cuối và tạo booking chỉ được thực hiện tại form booking, không trong chat.
 
+            Đặt gói/cố định: dùng type=RECURRING, hỏi sân, các thứ (MON TUE WES THU FRI SAT SUN),
+            giờ bắt đầu/kết thúc và ngày bắt đầu/kết thúc. Không suy đoán ngày kết thúc.
+            updateBookingDraft sẽ tự preview gói khi đủ thông tin. Không dùng findAvailableCourts
+            một ngày để kết luận cả gói còn trống. Không bỏ các ngày xung đột.
+            Đổi loại SINGLE/RECURRING làm sạch nháp cũ; gửi lại những trường khách đã xác nhận cho loại mới.
+
             # CONVERSATION HISTORY RULES
 
             - Lịch sử hội thoại chỉ được sử dụng để hiểu ngữ cảnh.

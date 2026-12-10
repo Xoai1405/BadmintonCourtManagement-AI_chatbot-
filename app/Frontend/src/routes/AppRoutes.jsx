@@ -103,7 +103,7 @@ export default function AppRoutes() {
 
           <Route
             path="/customer/recurring-bookings"
-            element={<RecurringBooking />}
+            element={<RecurringBooking key={location.key} />}
           />
 
           <Route path="/customer/bookings" element={<MyBookings />} />

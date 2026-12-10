@@ -1,3 +1,4 @@
+import { DAY_LABELS } from "../../utils/bookingWeekdays";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import { loadChatbotDraft, saveChatbotDraft, clearChatbotDrafts, draftNavigationState } from "../../utils/chatbotBookingDraft";
@@ -458,12 +459,14 @@ export default function ChatbotWindow({ isOpen, onClose }) {
         <div className="max-h-48 overflow-y-auto border-t bg-emerald-50 p-3 text-xs text-emerald-900" aria-label="Thông tin đặt sân">
           <strong>Thông tin đặt sân</strong>
           <p>Sân: {preview?.details?.name || draft.courtId || "Chưa chọn"}</p>
-          <p>{draft.bookingDate} · {draft.startTime || "?"}–{draft.endTime || "?"}</p>
+          <p>{draft.type === "RECURRING" ? `${draft.startDate || "?"} đến ${draft.endDate || "?"} (${(draft.daysOfWeek || []).map(d => DAY_LABELS[d]).join(", ")})` : draft.bookingDate} · {draft.startTime || "?"}–{draft.endTime || "?"}</p>
+          {draft.type === "RECURRING" && preview?.details?.totalSessions != null && <p>{preview.details.totalSessions} buổi · Chiết khấu {preview.details.discountPercent}%</p>}
+          {preview?.details?.conflicts?.map(c => <p key={c.date} className="text-red-700">Trùng: {c.date} · {c.startTime}–{c.endTime}</p>)}
           <p>{preview?.message || "Tiếp tục bổ sung thông tin trong chat."}</p>
           {preview?.details?.totalPrice != null && <p>Giá tham khảo: {Number(preview.details.totalPrice).toLocaleString("vi-VN")}đ</p>}
-          {preview?.status === "READY" && <button type="button" disabled={isSending} className="mt-2 rounded bg-emerald-600 px-3 py-2 text-white"
-            onClick={() => { saveChatbotDraft(user?.id, draft); navigate(`/customer/courts/${draft.courtId}`, { state: draftNavigationState(user?.id, draft) }); onClose(); }}>
-            Tiếp tục đặt sân
+          {(preview?.status === "READY" || (draft.type === "RECURRING" && preview?.status === "CONFLICT")) && <button type="button" disabled={isSending} className="mt-2 rounded bg-emerald-600 px-3 py-2 text-white"
+            onClick={() => { saveChatbotDraft(user?.id, draft); navigate(draft.type === "RECURRING" ? "/customer/recurring-bookings" : `/customer/courts/${draft.courtId}`, { state: draftNavigationState(user?.id, draft) }); onClose(); }}>
+            {draft.type === "RECURRING" ? (preview?.status === "CONFLICT" ? "Mở form chỉnh lịch" : "Tiếp tục đặt gói") : "Tiếp tục đặt sân"}
           </button>}
           <button type="button" disabled={isSending} className="ml-3 underline" onClick={() => sendMessage("Hủy thông tin đặt sân", { action: "CANCEL" })}>Hủy bản nháp</button>
         </div>

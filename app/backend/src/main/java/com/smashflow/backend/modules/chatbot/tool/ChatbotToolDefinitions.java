@@ -91,10 +91,13 @@ public class ChatbotToolDefinitions {
         return new ChatModelToolDefinition("updateBookingDraft",
             "Ghi nhận hoặc sửa thông tin đặt sân khách cung cấp. Chỉ gửi các trường thay đổi; null xóa trường. Không tạo booking. cancel=true hủy nháp.",
             Map.of("type", "object", "properties", Map.of(
-                "type", Map.of("type", "string", "enum", List.of("SINGLE")),
+                "type", Map.of("type", "string", "enum", List.of("SINGLE", "RECURRING")),
                 "courtId", Map.of("type", List.of("integer", "null")),
                 "bookingDate", Map.of("type", List.of("string", "null"), "description", "YYYY-MM-DD"),
                 "startTime", Map.of("type", List.of("string", "null"), "description", "HH:mm"),
                 "endTime", Map.of("type", List.of("string", "null"), "description", "HH:mm"),
+                "startDate", Map.of("type", List.of("string", "null"), "description", "YYYY-MM-DD"),
+                "endDate", Map.of("type", List.of("string", "null"), "description", "YYYY-MM-DD"),
+                "daysOfWeek", Map.of("type", "array", "maxItems", 7, "items", Map.of("type", "string", "enum", List.of("MON", "TUE", "WES", "THU", "FRI", "SAT", "SUN"))),
                 "cancel", Map.of("type", "boolean")), "additionalProperties", false), false);
     }}
