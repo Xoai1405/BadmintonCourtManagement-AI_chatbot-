@@ -228,6 +228,7 @@ export default function BookingLookupPage() {
                         const workflow = bookingWorkflowState(booking);
                         const awaitingPayment = workflow === "AWAITING_PAYMENT";
                         const awaitingConfirmation = workflow === "AWAITING_CONFIRMATION";
+                        const badgeStatus = workflow === "NORMAL" ? booking.status.toLowerCase() : "pending";
                         return <tr key={booking.id}>
                         <td>{awaitingPayment ? <strong className="staff-lookup-code" title={booking.code}>{isRecurring ? `Gói ${booking.code}` : `BK…${String(booking.id).padStart(2, "0")}`}</strong>
                           : <Link className="staff-lookup-code" to={`/staff/bookings/${booking.id}`} title={booking.code} aria-label={booking.code}>{isRecurring ? `Gói ${booking.code}` : `BK…${String(booking.id).padStart(2, "0")}`}</Link>}
@@ -236,7 +237,7 @@ export default function BookingLookupPage() {
                         <td>{booking.courtName}</td>
                         <td><span className="staff-lookup-date"><time dateTime={booking.startDate}>{formatBookingDate(booking.startDate)}</time>{isRecurring && <> – <time dateTime={booking.endDate}>{formatBookingDate(booking.endDate)}</time></>}</span>
                           <span className="staff-lookup-time">{booking.startTime} – {booking.endTime}</span>{isRecurring && <span className="staff-lookup-repeat">{formatBookingDays(booking.daysOfWeek)} · {booking.sessionCount} buổi</span>}</td>
-                        <td><span className={`staff-badge staff-badge-${booking.status.toLowerCase()}`}>{bookingWorkflowLabel(booking)}</span>
+                        <td><span className={`staff-badge staff-badge-${badgeStatus}`}>{bookingWorkflowLabel(booking)}</span>
                           {awaitingConfirmation && booking.expireAt && <ConfirmationCountdown expireAt={booking.expireAt} />}</td>
                         <td>{isRecurring ? booking.paymentStatus === "PAID"
                           ? <span className="staff-package-payment"><strong>{booking.settledSessionCount}/{booking.sessionCount} đã kết toán</strong><small>Theo từng buổi</small></span>
