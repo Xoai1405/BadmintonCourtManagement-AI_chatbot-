@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ChevronDown, LogOut } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
+import { StaffBookingLookupProvider } from "../../context/StaffBookingLookupContext.jsx";
 import logo from "../../assets/Logo.png";
 import "./StaffLayout.css";
 
@@ -99,7 +100,7 @@ export default function StaffLayout() {
           )}
         </div>
       </header>
-      <main className="staff-main"><Outlet /></main>
+      <main className="staff-main"><StaffBookingLookupProvider><Outlet /></StaffBookingLookupProvider></main>
     </div>
   );
 }

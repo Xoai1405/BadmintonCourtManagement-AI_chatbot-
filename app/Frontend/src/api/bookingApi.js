@@ -112,12 +112,20 @@ export function realToPackage(pkg) {
     sessionCount: pkg.sessionCount, completedSessionCount: pkg.completedSessionCount,
     settledSessionCount: pkg.settledSessionCount, paidSessionCount: pkg.settledSessionCount,
     cancellationReason: pkg.cancelReason, cancelledAt: pkg.cancelledAt, createdAt: pkg.createdAt,
-    sessions,
+    sessions, lookupSessions: sessions,
   };
 }
+const staffLookupQuery = ({ fromDate = "", toDate = "", statuses = [] } = {}) => {
+  const params = new URLSearchParams();
+  if (fromDate) params.set("fromDate", fromDate);
+  if (toDate) params.set("toDate", toDate);
+  statuses.forEach((status) => params.append("statuses", status));
+  return params.toString();
+};
 export const staffRecurringRealApi = {
-  getAll: async () => {
-    try { return (await axiosClient.get("/api/v1/staff/recurring-bookings")).data; }
+  getAll: async (filters) => {
+    const query = staffLookupQuery(filters);
+    try { return (await axiosClient.get(`/api/v1/staff/recurring-bookings${query ? `?${query}` : ""}`)).data; }
     catch (err) { throw staffApiError(err, "Không tải được danh sách lịch cố định"); }
   },
   get: async (id) => {
@@ -134,8 +142,9 @@ export const staffRecurringRealApi = {
   },
 };
 export const staffBookingRealApi = {
-  getBookings: async () => {
-    try { return (await axiosClient.get("/api/v1/staff/bookings")).data; }
+  getBookings: async (filters) => {
+    const query = staffLookupQuery(filters);
+    try { return (await axiosClient.get(`/api/v1/staff/bookings${query ? `?${query}` : ""}`)).data; }
     catch (err) { throw staffApiError(err, "Không tải được danh sách booking"); }
   },
   getBooking: async (id) => {
@@ -193,28 +202,30 @@ export const createRecurringBookingApi = async (payload) => { //BaoDen Them
   return response.data; //BaoDen Them
 }; //BaoDen Them
 
-let staffBookingListRequest;
 const staffBookingOptionsRequests = new Map();
 
 export const bookingApi = {
-  getStaffBookings: () => {
-    if (!staffBookingListRequest) {
-      // Contract danh sách không có phone/email hay liên kết gói. Ghép detail/catalog ở adapter, không giả thêm query params.
-      // Booking lẻ và gói lịch cố định: dữ liệu thật từ backend
-      staffBookingListRequest = Promise.all([staffBookingRealApi.getBookings(), staffRecurringRealApi.getAll()])
-        .then(([singles, packages]) => [...singles.map(realToStaffBooking), ...packages.map(realToPackage)])
-        .finally(() => { staffBookingListRequest = null; });
+  getStaffBookingLookup: async ({ fromDate = "", toDate = "", statuses = [] } = {}) => {
+    let singleStatuses = statuses.filter((value) => value.startsWith("SINGLE:"))
+      .map((value) => value.slice("SINGLE:".length));
+    let recurringStatuses = statuses.filter((value) => value.startsWith("RECURRING:"))
+      .map((value) => value.slice("RECURRING:".length));
+    if (!statuses.length) {
+      singleStatuses = ["CONFIRMED", "CHECKED_IN", "COMPLETED", "CANCELLED", "NO_SHOW"];
+      recurringStatuses = ["ACTIVE", "COMPLETED", "CANCELLED"];
     }
-    return staffBookingListRequest;
+    const [singleBookings, recurringBookings] = await Promise.all([
+      staffBookingRealApi.getBookings({ fromDate, toDate, statuses: singleStatuses }),
+      staffRecurringRealApi.getAll({ fromDate, toDate, statuses: recurringStatuses }),
+    ]);
+    return [...singleBookings.map(realToStaffBooking), ...recurringBookings.map(realToPackage)];
   },
   filterStaffBookings: (items, filters = {}) => {
     const query = { ...filters, courtIds: (filters.courtIds ?? (filters.courtId ? [filters.courtId] : [])).map(String) };
     return items.filter((booking) => normalize(booking.customer.fullName).includes(normalize(query.name))
       && normalizePhone(booking.customer.phone).includes(normalizePhone(query.phone))
       && normalize(booking.customer.email).includes(normalize(query.email))
-      && (!query.courtIds.length || query.courtIds.includes(String(booking.courtId)))
-      && (!query.fromDate || booking.endDate >= query.fromDate) && (!query.toDate || booking.startDate <= query.toDate)
-      && (!query.paymentStatus || (booking.type === "SINGLE" && booking.paymentStatus === query.paymentStatus)));
+      && (!query.courtIds.length || query.courtIds.includes(String(booking.courtId))));
   },
   getStaffBookingDetail: async (id) => {
     const groupId = String(id).match(/^recurring-(\d+)$/)?.[1];

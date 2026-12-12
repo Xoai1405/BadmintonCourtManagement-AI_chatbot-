@@ -81,6 +81,24 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             """)
     List<Booking> findAllSingleBookings();
 
+    // Danh sách tra cứu của nhân viên: booking PENDING luôn được ghim đầu;
+    // các trạng thái khác chỉ lấy trong khoảng ngày đã chọn.
+    @EntityGraph(attributePaths = { "customer", "court", "createdByStaff", "paidByStaff" })
+    @Query("""
+            select b from Booking b
+            where b.recurringBooking is null
+              and (b.bookingStatus = :pendingStatus
+              or (b.bookingDate >= coalesce(:fromDate, b.bookingDate)
+                       and b.bookingDate <= coalesce(:toDate, b.bookingDate)
+                       and b.bookingStatus in :visibleStatuses))
+            order by b.bookingDate asc, b.startTime asc
+            """)
+    List<Booking> findForStaffLookup(
+            @Param("pendingStatus") BookingStatus pendingStatus,
+            @Param("fromDate") LocalDate fromDate,
+            @Param("toDate") LocalDate toDate,
+            @Param("visibleStatuses") Collection<BookingStatus> visibleStatuses);
+
     // Khóa dòng booking khi nhân viên thao tác để tránh 2 người xác nhận cùng lúc
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Booking b where b.id = :id")
