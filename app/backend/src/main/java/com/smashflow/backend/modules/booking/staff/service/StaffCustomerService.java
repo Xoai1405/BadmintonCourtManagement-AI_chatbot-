@@ -49,7 +49,7 @@ public class StaffCustomerService {
     @Transactional(readOnly = true)
     public List<StaffCustomerResponse> searchCustomers(String name, String phone, String email) {
 
-        List<User> customers = userRepo.searchCustomers(
+        List<User> customers = userRepo.searchCustomersNewestFirst(
                 Role.CUSTOMER,
                 normalizeText(name),
                 normalizePhone(phone),
@@ -60,24 +60,30 @@ public class StaffCustomerService {
             return List.of();
         }
 
-        Map<Long, Long> bookingCounts = countBookings(customers);
+        Map<Long, long[]> bookingCounts = countBookings(customers);
 
         return customers.stream()
-                .map(user -> toResponse(user, bookingCounts.getOrDefault(user.getId(), 0L)))
+                .map(user -> toResponse(user, bookingCounts.getOrDefault(user.getId(), new long[3])))
                 .toList();
     }
 
-    // Đếm lượt đặt của tất cả khách trong 1 query (tránh N+1)
-    private Map<Long, Long> countBookings(List<User> customers) {
+    // Đếm lượt đặt của tất cả khách trong 1 query (tránh N+1): [lẻ, gói, buổi trong gói]
+    private Map<Long, long[]> countBookings(List<User> customers) {
         List<Long> customerIds = customers.stream().map(User::getId).toList();
-        Map<Long, Long> bookingCounts = new HashMap<>();
-        for (Object[] row : bookingRepo.countBookingsByCustomerIds(customerIds, BookingStatus.CANCELLED)) {
-            bookingCounts.put((Long) row[0], ((Number) row[1]).longValue());
+        Map<Long, long[]> bookingCounts = new HashMap<>();
+        for (Object[] row : bookingRepo.countBookingBreakdownByCustomerIds(customerIds, BookingStatus.CANCELLED)) {
+            bookingCounts.put((Long) row[0], new long[] {
+                    ((Number) row[1]).longValue(),
+                    ((Number) row[2]).longValue(),
+                    ((Number) row[3]).longValue() });
         }
         return bookingCounts;
     }
 
-    private StaffCustomerResponse toResponse(User user, long totalBookings) {
+    private StaffCustomerResponse toResponse(User user, long[] counts) {
+        long singleBookings = counts[0];
+        long recurringPackages = counts[1];
+        long totalBookings = singleBookings + recurringPackages;
         return new StaffCustomerResponse(
                 user.getId(),
                 user.getFullName(),
@@ -85,6 +91,9 @@ public class StaffCustomerService {
                 user.getEmail(),
                 user.getStatus() == null ? null : user.getStatus().name(),
                 totalBookings,
+                singleBookings,
+                recurringPackages,
+                counts[2],
                 totalBookings >= FREQUENT_CUSTOMER_THRESHOLD);
     }
 

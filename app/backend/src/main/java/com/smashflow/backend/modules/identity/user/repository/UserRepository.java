@@ -38,6 +38,23 @@ public interface UserRepository extends JpaRepository<User, Long> {
       @Param("email") String email,
       Pageable pageable);
 
+  // Giống searchCustomers nhưng khách mới tạo lên đầu (màn tạo booking tại quầy)
+  @Query("""
+      select u from User u
+      where u.role = :role
+        and lower(u.fullName) like lower(concat('%', :name, '%'))
+        and u.phoneNumber like concat('%', :phone, '%')
+        and lower(u.email) like lower(concat('%', :email, '%'))
+        and u.emailVerified = true
+      order by u.id desc
+      """)
+  List<User> searchCustomersNewestFirst(
+      @Param("role") Role role,
+      @Param("name") String name,
+      @Param("phone") String phone,
+      @Param("email") String email,
+      Pageable pageable);
+
   List<User> findByRoleOrderByIdDesc(Role role);
 
   Optional<User> findByEmail(String email);
