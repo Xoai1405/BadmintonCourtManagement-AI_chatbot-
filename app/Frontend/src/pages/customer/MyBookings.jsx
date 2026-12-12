@@ -47,6 +47,25 @@ const ClearFiltersButton = ({ onClick }) => (
   </button>
 );
 
+// ==================== SẮP XẾP THEO MỨC ĐỘ CẦN XỬ LÝ ====================
+// Nhóm ưu tiên (số nhỏ lên trước), trong cùng nhóm: mới tạo nhất lên đầu (id lớn hơn trước).
+// 0 Chờ thanh toán · 1 Chờ xác nhận · 2 Sắp diễn ra / đang hoạt động · 3 Đã kết thúc
+const singleBookingPriority = (booking) => {
+  if (booking.status === 'PENDING') return booking.paymentStatus === 'UNPAID' ? 0 : 1;
+  if (booking.status === 'CONFIRMED' || booking.status === 'CHECKED_IN') return 2;
+  return 3;
+};
+
+const packagePriority = (pkg) => {
+  if (pkg.status === 'ACTIVE' && pkg.paymentStatus !== 'PAID') return 0;
+  if (pkg.status === 'ACTIVE' && !pkg.paidByStaffName) return 1;
+  if (pkg.status === 'ACTIVE') return 2;
+  return 3;
+};
+
+const sortByPriorityThenNewest = (items, getPriority, getId) =>
+  [...items].sort((a, b) => getPriority(a) - getPriority(b) || Number(getId(b) ?? 0) - Number(getId(a) ?? 0));
+
 // ==================== FORMAT DATA ====================
 const formatDate = (value) => {
   if (!value) return '—';
@@ -366,6 +385,7 @@ const RecurringBookingList = () => {
     }
     return true;
   });
+  const sortedPackages = sortByPriorityThenNewest(filteredPackages, packagePriority, (pkg) => pkg.recurringBookingId);
   const clearPackageFilters = () => {
     setDateFrom(''); setDateTo(''); setCourtFilter('ALL'); setStatusFilter('ALL'); setSearchTerm('');
   };
@@ -410,7 +430,7 @@ const RecurringBookingList = () => {
       {filteredPackages.length === 0 && (
         <div className="text-center py-10 text-gray-500 text-sm">Không có lịch cố định phù hợp với bộ lọc hiện tại.</div>
       )}
-      {filteredPackages.map((pkg) => {
+      {sortedPackages.map((pkg) => {
         const isUnpaid = pkg.status === 'ACTIVE' && pkg.paymentStatus !== 'PAID';
         const isAwaitingConfirmation = pkg.status === 'ACTIVE' && pkg.paymentStatus === 'PAID' && !pkg.paidByStaffName;
         const isPaid = pkg.paymentStatus === 'PAID' && !isAwaitingConfirmation;
@@ -579,7 +599,7 @@ export default function MyBookings() {
 
   // ==================== FILTER SINGLE BOOKINGS ====================
   const filteredBookings = useMemo(() => {
-    return bookings.filter((booking) => {
+    const filtered = bookings.filter((booking) => {
       if (
         courtFilter !== 'ALL' &&
         booking.courtName !== courtFilter
@@ -614,6 +634,8 @@ export default function MyBookings() {
 
       return true;
     });
+
+    return sortByPriorityThenNewest(filtered, singleBookingPriority, (booking) => booking.id);
   }, [bookings, courtFilter, statusFilter, searchTerm, dateFrom, dateTo]);
 
   const hasSingleFilters = dateFrom || dateTo || courtFilter !== 'ALL' || statusFilter !== 'ALL' || searchTerm.trim();
