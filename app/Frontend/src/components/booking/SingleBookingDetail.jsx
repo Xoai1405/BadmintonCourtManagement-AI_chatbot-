@@ -30,7 +30,8 @@ export function BookingOverview({ booking, status }) {
   const paymentBadge = <span className={`booking-badge booking-badge--${paid ? "green" : "yellow"}`}>{paid ? "Đã thanh toán" : "Chưa thanh toán"}</span>;
   return (
       <aside className="single-booking-overview" aria-label="Thông tin sân đã đặt">
-        <img className="single-booking-image" src={booking.imageUrl} alt={`Ảnh minh họa ${booking.courtName}`} />
+        <img className="single-booking-image" src={booking.imageUrl || "/images/default-court.webp"} alt={`Ảnh minh họa ${booking.courtName}`}
+          onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/images/default-court.webp"; }} />
         <div className="single-booking-code-row">
           <div><span className="single-booking-label">{isPackage ? "Mã gói" : "Mã booking"}</span><strong>{booking.code}</strong></div>
           <span className={`booking-type booking-type--${booking.type === "SINGLE" ? "single" : "recurring"}`}>{booking.type === "SINGLE" ? "Đặt sân lẻ" : "Lịch cố định"}</span>

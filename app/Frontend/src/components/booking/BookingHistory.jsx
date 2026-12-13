@@ -331,8 +331,8 @@ export default function BookingHistory({ ref, bookings = [], loadBookingDetail, 
           onRetry={() => openBookingDetail(selectedBooking)} onBack={resetDetails} customerView={customerView}
           backLabel={customerView ? "Quay lại booking của tôi" : "Quay lại Xem lịch sử"}
           onCancel={onCancelBooking ? input => changeBooking(onCancelBooking, input) : undefined} />}
-        {selectedSession && sessionDetail && <CustomerBookingDetailLayout embedded onBack={backToPackage}
-          booking={{ ...selectedSession, ...sessionDetail, imageUrl: sessionDetail.imageUrl || selectedBooking.imageUrl,
+        {selectedSession && sessionDetail && <CustomerBookingDetailLayout embedded onBack={() => backToPackage()}
+          booking={{ ...selectedSession, ...sessionDetail, type: "SESSION", imageUrl: sessionDetail.imageUrl || selectedBooking.imageUrl,
             courtFee: Number(sessionDetail.courtFee ?? sessionDetail.courtPrice ?? selectedSession.amount ?? 0),
             serviceFee: Number(sessionDetail.serviceFee ?? sessionDetail.servicePrice ?? 0), amount: Number(sessionDetail.amount ?? sessionDetail.totalAmount ?? selectedSession.amount ?? 0),
             createdTime: sessionDetail.createdTime || "", holdExpiresAt: sessionDetail.holdExpiresAt || sessionDetail.expireAt || "",
@@ -424,8 +424,8 @@ export default function BookingHistory({ ref, bookings = [], loadBookingDetail, 
                   <article key={booking.id} aria-label={`${isRecurring ? "Gói" : "Booking"} ${booking.code}`}
                     className="grid grid-cols-1 items-start gap-4 rounded-xl border border-gray-200 p-4 transition-all hover:border-[#00C475] hover:shadow-sm lg:grid-cols-[minmax(190px,1.35fr)_minmax(75px,0.55fr)_minmax(115px,0.8fr)_minmax(175px,1.25fr)_minmax(165px,1.15fr)_minmax(160px,1.1fr)] lg:gap-3">
                     <div className="flex min-w-0 items-start gap-4">
-                      {booking.imageUrl ? <img src={booking.imageUrl} alt={booking.courtName} className="h-[60px] w-[85px] rounded-lg object-cover" />
-                        : <div className="flex h-[60px] w-[85px] items-center justify-center rounded-lg bg-gray-100 text-center text-xs text-gray-400">Chưa có ảnh</div>}
+                      <img src={booking.imageUrl || "/images/default-court.webp"} alt={booking.courtName} className="h-[60px] w-[85px] rounded-lg object-cover"
+                        onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/images/default-court.webp"; }} />
                       <div className="min-w-0"><p className="mb-0.5 text-[11px] text-gray-400">{isRecurring ? "Mã gói" : "Mã booking"}</p>
                         <p className="break-all text-[13px] font-bold text-gray-800">{booking.code}</p>
                         <span className={`mt-1 inline-block rounded px-2 py-0.5 text-[10px] font-semibold ${isRecurring ? "bg-purple-50 text-purple-600" : "bg-blue-50 text-blue-600"}`}>{isRecurring ? "Lịch cố định" : "Đặt sân lẻ"}</span></div>
