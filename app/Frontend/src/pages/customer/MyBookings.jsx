@@ -14,6 +14,58 @@ import {
 import { bookingApi, formatBookingDays, toDayNumbers } from '../../api/bookingApi';
 import PaymentModal from '../../components/booking/PaymentQrModal';
 
+// ==================== FILTER UI (dùng chung 2 tab) ====================
+const filterSelectClass = 'appearance-none bg-white border border-gray-200 rounded-md h-[38px] pl-3 pr-8 text-[13px] text-gray-600 outline-none cursor-pointer hover:border-[#00C475] focus:border-[#00C475] transition-colors';
+const dateInputClass = 'h-[38px] border border-gray-200 rounded-md text-[13px] text-gray-600 outline-none hover:border-[#00C475] focus:border-[#00C475] transition-colors bg-white';
+
+// Lọc theo khoảng ngày (YYYY-MM-DD). Để trống một đầu = không giới hạn đầu đó.
+const DateRangeFilter = ({ from, to, onFromChange, onToChange }) => (
+  <div className="flex items-center gap-2">
+    <div className="relative">
+      <Calendar size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+      <input type="date" aria-label="Từ ngày" title="Từ ngày" value={from} max={to || undefined}
+        onChange={(e) => onFromChange(e.target.value)} className={`${dateInputClass} w-[150px] pl-9 pr-2`} />
+    </div>
+    <span className="text-gray-400 text-[13px]">–</span>
+    <input type="date" aria-label="Đến ngày" title="Đến ngày" value={to} min={from || undefined}
+      onChange={(e) => onToChange(e.target.value)} className={`${dateInputClass} w-[140px] px-2`} />
+  </div>
+);
+
+const FilterSelect = ({ value, onChange, label, children, width = 'w-44' }) => (
+  <div className="relative">
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={`${filterSelectClass} ${width}`}>
+      {children}
+    </select>
+    <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+  </div>
+);
+
+const ClearFiltersButton = ({ onClick }) => (
+  <button type="button" onClick={onClick} className="h-[38px] px-2 text-[13px] text-gray-500 hover:text-gray-800 whitespace-nowrap">
+    Xóa lọc
+  </button>
+);
+
+// ==================== SẮP XẾP THEO MỨC ĐỘ CẦN XỬ LÝ ====================
+// Nhóm ưu tiên (số nhỏ lên trước), trong cùng nhóm: mới tạo nhất lên đầu (id lớn hơn trước).
+// 0 Chờ thanh toán · 1 Chờ xác nhận · 2 Sắp diễn ra / đang hoạt động · 3 Đã kết thúc
+const singleBookingPriority = (booking) => {
+  if (booking.status === 'PENDING') return booking.paymentStatus === 'UNPAID' ? 0 : 1;
+  if (booking.status === 'CONFIRMED' || booking.status === 'CHECKED_IN') return 2;
+  return 3;
+};
+
+const packagePriority = (pkg) => {
+  if (pkg.status === 'ACTIVE' && pkg.paymentStatus !== 'PAID') return 0;
+  if (pkg.status === 'ACTIVE' && !pkg.paidByStaffName) return 1;
+  if (pkg.status === 'ACTIVE') return 2;
+  return 3;
+};
+
+const sortByPriorityThenNewest = (items, getPriority, getId) =>
+  [...items].sort((a, b) => getPriority(a) - getPriority(b) || Number(getId(b) ?? 0) - Number(getId(a) ?? 0));
+
 // ==================== FORMAT DATA ====================
 const formatDate = (value) => {
   if (!value) return '—';
@@ -295,6 +347,13 @@ const RecurringBookingList = () => {
   const [reloadKey, setReloadKey] = useState(0);
   const [payingPackage, setPayingPackage] = useState(null);
 
+  // Bộ lọc gói lịch cố định
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [courtFilter, setCourtFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [searchTerm, setSearchTerm] = useState('');
+
   useEffect(() => {
     let cancelled = false;
     bookingApi.getMyRecurringBookings()
@@ -305,6 +364,31 @@ const RecurringBookingList = () => {
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [reloadKey]);
+
+  // Trạng thái hiển thị của gói (gồm cả chờ thanh toán / chờ xác nhận)
+  const packageState = (pkg) => {
+    if (pkg.status === 'ACTIVE' && pkg.paymentStatus !== 'PAID') return 'AWAITING_PAYMENT';
+    if (pkg.status === 'ACTIVE' && pkg.paymentStatus === 'PAID' && !pkg.paidByStaffName) return 'AWAITING_CONFIRMATION';
+    return pkg.status;
+  };
+  const packageCourtOptions = [...new Set(packages.map((pkg) => pkg.courtName).filter(Boolean))];
+  const hasPackageFilters = dateFrom || dateTo || courtFilter !== 'ALL' || statusFilter !== 'ALL' || searchTerm.trim();
+  const filteredPackages = packages.filter((pkg) => {
+    // Gói giao với khoảng ngày đã chọn
+    if (dateFrom && pkg.endDate && pkg.endDate < dateFrom) return false;
+    if (dateTo && pkg.startDate && pkg.startDate > dateTo) return false;
+    if (courtFilter !== 'ALL' && pkg.courtName !== courtFilter) return false;
+    if (statusFilter !== 'ALL' && packageState(pkg) !== statusFilter) return false;
+    if (searchTerm.trim()) {
+      const term = searchTerm.trim().toLowerCase();
+      if (!String(pkg.code ?? '').toLowerCase().includes(term) && !String(pkg.courtName ?? '').toLowerCase().includes(term)) return false;
+    }
+    return true;
+  });
+  const sortedPackages = sortByPriorityThenNewest(filteredPackages, packagePriority, (pkg) => pkg.recurringBookingId);
+  const clearPackageFilters = () => {
+    setDateFrom(''); setDateTo(''); setCourtFilter('ALL'); setStatusFilter('ALL'); setSearchTerm('');
+  };
 
   if (loading) return <div className="text-center py-10 text-gray-500 text-sm">Đang tải lịch cố định...</div>;
   if (error) {
@@ -320,8 +404,33 @@ const RecurringBookingList = () => {
 
   return (
     <>
-    <div className="space-y-4">
-      {packages.map((pkg) => {
+    {/* Bộ lọc lịch cố định */}
+    <div className="p-5 flex flex-wrap gap-4 items-center border-b border-gray-100 bg-white">
+      <DateRangeFilter from={dateFrom} to={dateTo} onFromChange={setDateFrom} onToChange={setDateTo} />
+      <FilterSelect label="Sân" value={courtFilter} onChange={setCourtFilter} width="w-40">
+        <option value="ALL">Tất cả sân</option>
+        {packageCourtOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+      </FilterSelect>
+      <FilterSelect label="Trạng thái" value={statusFilter} onChange={setStatusFilter} width="w-48">
+        <option value="ALL">Tất cả trạng thái</option>
+        <option value="AWAITING_PAYMENT">Chờ thanh toán</option>
+        <option value="AWAITING_CONFIRMATION">Chờ xác nhận</option>
+        <option value="ACTIVE">Đang hoạt động</option>
+        <option value="COMPLETED">Hoàn thành</option>
+        <option value="CANCELLED">Đã hủy</option>
+      </FilterSelect>
+      <div className="relative flex-1 min-w-[200px]">
+        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Tìm theo mã gói, tên sân..."
+          className="w-full bg-white border border-gray-200 rounded-md h-[38px] pl-9 pr-3 text-[13px] text-gray-600 outline-none focus:border-[#00C475]" />
+      </div>
+      {hasPackageFilters && <ClearFiltersButton onClick={clearPackageFilters} />}
+    </div>
+    <div className="p-5 space-y-4">
+      {filteredPackages.length === 0 && (
+        <div className="text-center py-10 text-gray-500 text-sm">Không có lịch cố định phù hợp với bộ lọc hiện tại.</div>
+      )}
+      {sortedPackages.map((pkg) => {
         const isUnpaid = pkg.status === 'ACTIVE' && pkg.paymentStatus !== 'PAID';
         const isAwaitingConfirmation = pkg.status === 'ACTIVE' && pkg.paymentStatus === 'PAID' && !pkg.paidByStaffName;
         const isPaid = pkg.paymentStatus === 'PAID' && !isAwaitingConfirmation;
@@ -418,7 +527,8 @@ export default function MyBookings() {
   // Chỉ còn 2 tab chính
   const [activeTab, setActiveTab] = useState('SINGLE');
 
-  const [showCalendar, setShowCalendar] = useState(false);
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [courtFilter, setCourtFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -489,7 +599,7 @@ export default function MyBookings() {
 
   // ==================== FILTER SINGLE BOOKINGS ====================
   const filteredBookings = useMemo(() => {
-    return bookings.filter((booking) => {
+    const filtered = bookings.filter((booking) => {
       if (
         courtFilter !== 'ALL' &&
         booking.courtName !== courtFilter
@@ -503,6 +613,10 @@ export default function MyBookings() {
       ) {
         return false;
       }
+
+      // Lọc theo khoảng ngày chơi (rawDate dạng YYYY-MM-DD)
+      if (dateFrom && booking.rawDate < dateFrom) return false;
+      if (dateTo && booking.rawDate > dateTo) return false;
 
       if (searchTerm.trim()) {
         const term = searchTerm.trim().toLowerCase();
@@ -520,7 +634,14 @@ export default function MyBookings() {
 
       return true;
     });
-  }, [bookings, courtFilter, statusFilter, searchTerm]);
+
+    return sortByPriorityThenNewest(filtered, singleBookingPriority, (booking) => booking.id);
+  }, [bookings, courtFilter, statusFilter, searchTerm, dateFrom, dateTo]);
+
+  const hasSingleFilters = dateFrom || dateTo || courtFilter !== 'ALL' || statusFilter !== 'ALL' || searchTerm.trim();
+  const clearSingleFilters = () => {
+    setDateFrom(''); setDateTo(''); setCourtFilter('ALL'); setStatusFilter('ALL'); setSearchTerm('');
+  };
 
   // ==================== TAB HANDLER ====================
   const handleTabChange = (tab) => {
@@ -530,7 +651,8 @@ export default function MyBookings() {
     setSearchTerm('');
     setCourtFilter('ALL');
     setStatusFilter('ALL');
-    setShowCalendar(false);
+    setDateFrom('');
+    setDateTo('');
   };
 
   // ==================== RENDER ====================
@@ -604,35 +726,8 @@ export default function MyBookings() {
               {/* Filters */}
               <div className="p-5 flex flex-wrap gap-4 items-center border-b border-gray-100 bg-white">
 
-                {/* Date filter */}
-                <div className="relative">
-                  <button
-                    onClick={() => setShowCalendar(!showCalendar)}
-                    className="flex items-center justify-between bg-white border border-gray-200 rounded-md h-[38px] w-60 px-3 hover:border-[#00C475] transition-colors"
-                  >
-                    <div className="flex items-center gap-2 text-gray-600">
-                      <Calendar size={16} />
-                      <span className="text-[13px]">
-                        Lọc theo ngày chơi
-                      </span>
-                    </div>
-                  </button>
-
-                  {showCalendar && (
-                    <div className="absolute top-[44px] left-0 bg-white rounded-xl shadow-xl border border-gray-200 p-4 w-[280px] z-50">
-                      <p className="text-sm text-gray-500 text-center mb-2">
-                        Tính năng lọc ngày sẽ được bổ sung sau.
-                      </p>
-
-                      <button
-                        onClick={() => setShowCalendar(false)}
-                        className="w-full bg-[#00C475] text-white py-2 rounded-lg text-sm font-semibold mt-2 hover:bg-[#00B068]"
-                      >
-                        Đóng
-                      </button>
-                    </div>
-                  )}
-                </div>
+                {/* Lọc theo khoảng ngày chơi */}
+                <DateRangeFilter from={dateFrom} to={dateTo} onFromChange={setDateFrom} onToChange={setDateTo} />
 
                 {/* Court filter */}
                 <div className="relative">
@@ -705,6 +800,8 @@ export default function MyBookings() {
                     className="w-full bg-white border border-gray-200 rounded-md h-[38px] pl-9 pr-3 text-[13px] text-gray-600 outline-none focus:border-[#00C475]"
                   />
                 </div>
+
+                {hasSingleFilters && <ClearFiltersButton onClick={clearSingleFilters} />}
               </div>
 
               {/* Booking list */}

@@ -6,6 +6,14 @@ import NewCustomerModal from './NewCustomerModal';
 
 const formatPhone = (phone = '') => phone.replace(/(\d{4})(\d{3})(\d+)/, '$1 $2 $3');
 
+// "3 lẻ · 1 gói (5 buổi)" — không tính booking đã hủy
+const formatBookingSummary = ({ singleBookings = 0, recurringPackages = 0, recurringSessions = 0 }) => {
+  const parts = [];
+  if (singleBookings > 0) parts.push(`${singleBookings} lẻ`);
+  if (recurringPackages > 0) parts.push(`${recurringPackages} gói (${recurringSessions} buổi)`);
+  return parts.length ? parts.join(' · ') : 'Chưa có lượt đặt';
+};
+
 export default function CustomerSelectionPanel({ selectedCustomer, onSelect, refreshKey = 0 }) {
   // State form tìm kiếm
   const [searchName, setSearchName] = useState('');
@@ -58,6 +66,9 @@ export default function CustomerSelectionPanel({ selectedCustomer, onSelect, ref
       email: createdAccount.email,
       status: 'ACTIVE',
       totalBookings: 0,
+      singleBookings: 0,
+      recurringPackages: 0,
+      recurringSessions: 0,
       isFrequent: false,
     };
 
@@ -152,7 +163,7 @@ export default function CustomerSelectionPanel({ selectedCustomer, onSelect, ref
                 <p className={`text-sm truncate m-0 ${isSelected ? 'text-white' : 'text-gray-600'}`} title={`${customer.fullName} - ${customer.phoneNumber} - ${customer.email}`}>
                   <span className="font-bold">{customer.fullName}</span> - {formatPhone(customer.phoneNumber)}
                   {customer.email && <> - {customer.email}</>}{' '}
-                  <span className={isSelected ? 'text-green-100' : 'text-gray-400'}>- {customer.totalBookings} lượt đặt trước</span>
+                  <span className={isSelected ? 'text-green-100' : 'text-gray-400'}>- {formatBookingSummary(customer)}</span>
                 </p>
               </div>
               {customer.isMock && (
@@ -160,11 +171,6 @@ export default function CustomerSelectionPanel({ selectedCustomer, onSelect, ref
               )}
               {customer.status && customer.status !== 'ACTIVE' && (
                 <span className="px-3 py-1 text-xs font-bold rounded-full whitespace-nowrap bg-red-100 text-red-600">Đã khóa</span>
-              )}
-              {customer.isFrequent && (
-                <span className={`px-3 py-1 text-xs font-bold rounded-full whitespace-nowrap ${isSelected ? 'bg-white text-[#009154]' : 'bg-gray-100 text-gray-500'}`}>
-                  Khách quen
-                </span>
               )}
             </div>
           );
