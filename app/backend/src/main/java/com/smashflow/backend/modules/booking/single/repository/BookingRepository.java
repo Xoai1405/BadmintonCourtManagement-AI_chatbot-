@@ -107,6 +107,18 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Query("select b from Booking b left join fetch b.recurringBooking where b.bookingStatus = :status and b.expireAt is not null and b.expireAt <= :now")
     List<Booking> findExpiredBookings(@Param("status") BookingStatus status, @Param("now") LocalDateTime now);
 
+    /** Booking đã xác nhận nhưng chưa check-in, quá giờ kết thúc theo mốc job truyền vào. */
+    @Query("""
+            select b.id from Booking b
+            where b.bookingStatus = :status
+              and (b.bookingDate < :cutoffDate
+                   or (b.bookingDate = :cutoffDate and b.endTime <= :cutoffTime))
+            """)
+    List<Long> findConfirmedBookingIdsEndingAtOrBefore(
+            @Param("status") BookingStatus status,
+            @Param("cutoffDate") LocalDate cutoffDate,
+            @Param("cutoffTime") LocalTime cutoffTime);
+
     // Đếm lượt đặt theo khách, tách riêng (không tính booking có trạng thái excludedStatus):
     // [customerId, số booking lẻ, số gói lịch cố định, số buổi thuộc gói].
     // Khách chưa có booking sẽ không có dòng.
