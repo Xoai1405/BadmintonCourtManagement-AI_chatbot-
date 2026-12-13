@@ -3,6 +3,8 @@ package com.smashflow.backend.modules.booking.single.service;
 import java.math.BigDecimal;
 import java.time.*;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 
@@ -180,6 +182,31 @@ public class BookingService {
         // Danh sách booking lẻ cho trang tra cứu của nhân viên
         public List<StaffBookingResponse> getStaffBookings() {
                 return bookingRepo.findAllSingleBookings()
+                                .stream()
+                                .map(booking -> toStaffResponse(booking, false))
+                                .toList();
+        }
+
+        public List<StaffBookingResponse> getStaffBookingsForLookup(
+                        LocalDate fromDate,
+                        LocalDate toDate,
+                        Collection<BookingStatus> visibleStatuses) {
+                if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
+                        throw new IllegalArgumentException("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
+                }
+                Collection<BookingStatus> selectedStatuses = visibleStatuses == null || visibleStatuses.isEmpty()
+                                ? EnumSet.allOf(BookingStatus.class)
+                                : EnumSet.copyOf(visibleStatuses);
+                selectedStatuses.remove(BookingStatus.PENDING);
+                if (selectedStatuses.isEmpty()) {
+                        selectedStatuses.addAll(EnumSet.allOf(BookingStatus.class));
+                        selectedStatuses.remove(BookingStatus.PENDING);
+                }
+                return bookingRepo.findForStaffLookup(
+                                BookingStatus.PENDING,
+                                fromDate,
+                                toDate,
+                                selectedStatuses)
                                 .stream()
                                 .map(booking -> toStaffResponse(booking, false))
                                 .toList();

@@ -1,7 +1,9 @@
 package com.smashflow.backend.modules.booking.staff.controller;
 
+import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -12,13 +14,15 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.smashflow.backend.modules.booking.single.service.BookingService;
 import com.smashflow.backend.modules.booking.addon.dto.request.BookingServiceRequest;
 import com.smashflow.backend.modules.booking.addon.service.BookingAddonService;
 import com.smashflow.backend.modules.booking.single.dto.request.CancelBookingRequest;
 import com.smashflow.backend.modules.booking.single.dto.request.RescheduleBookingRequest;
+import com.smashflow.backend.modules.booking.single.model.enums.BookingStatus;
+import com.smashflow.backend.modules.booking.single.service.BookingService;
 import com.smashflow.backend.modules.booking.staff.dto.request.StaffCreateBookingRequest;
 import com.smashflow.backend.modules.booking.staff.dto.response.StaffBookingResponse;
 import com.smashflow.backend.modules.identity.security.userdetails.CustomUserDetails;
@@ -52,8 +56,14 @@ public class StaffBookingController {
         }
 
         @GetMapping
-        public ResponseEntity<List<StaffBookingResponse>> getBookings() {
-                return ResponseEntity.ok(bookingService.getStaffBookings());
+        public ResponseEntity<List<StaffBookingResponse>> getBookings(
+                        @RequestParam(name = "fromDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+                        @RequestParam(name = "toDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
+                        @RequestParam(name = "statuses", required = false) List<BookingStatus> statuses) {
+                if (fromDate == null && toDate == null && (statuses == null || statuses.isEmpty())) {
+                        return ResponseEntity.ok(bookingService.getStaffBookings());
+                }
+                return ResponseEntity.ok(bookingService.getStaffBookingsForLookup(fromDate, toDate, statuses));
         }
 
         @GetMapping("/{bookingId}")

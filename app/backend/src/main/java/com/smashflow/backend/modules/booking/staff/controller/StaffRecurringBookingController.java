@@ -1,7 +1,9 @@
 package com.smashflow.backend.modules.booking.staff.controller;
 
+import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -11,11 +13,13 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.smashflow.backend.modules.booking.recurring.dto.request.CancelRecurringBookingRequest;
 import com.smashflow.backend.modules.booking.recurring.dto.response.RecurringBookingDetailResponse;
 import com.smashflow.backend.modules.booking.recurring.dto.response.RecurringBookingResponse;
+import com.smashflow.backend.modules.booking.recurring.model.enums.RecurBookingStatus;
 import com.smashflow.backend.modules.booking.recurring.service.RecurringBookingManagementService;
 import com.smashflow.backend.modules.booking.recurring.service.RecurringBookingService;
 import com.smashflow.backend.modules.booking.staff.dto.request.StaffCreateRecurringBookingRequest;
@@ -39,8 +43,14 @@ public class StaffRecurringBookingController {
     private final RecurringBookingService recurringBookingService;
 
     @GetMapping
-    public ResponseEntity<List<RecurringBookingDetailResponse>> getAll() {
-        return ResponseEntity.ok(recurringService.getAllRecurringBookings());
+    public ResponseEntity<List<RecurringBookingDetailResponse>> getAll(
+            @RequestParam(name = "fromDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(name = "toDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
+            @RequestParam(name = "statuses", required = false) List<RecurBookingStatus> statuses) {
+        if (fromDate == null && toDate == null && (statuses == null || statuses.isEmpty())) {
+            return ResponseEntity.ok(recurringService.getAllRecurringBookings());
+        }
+        return ResponseEntity.ok(recurringService.getRecurringBookingsForLookup(fromDate, toDate, statuses));
     }
 
     @GetMapping("/{id}")
