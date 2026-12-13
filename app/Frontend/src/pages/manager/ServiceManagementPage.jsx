@@ -10,6 +10,13 @@ const categoryLabels = {
   OTHER: "Khác",
 };
 
+// Thứ tự hiển thị các nhóm: theo thứ tự khai báo trong categoryLabels.
+const categoryOrder = Object.keys(categoryLabels);
+const categoryRank = (category) => {
+  const index = categoryOrder.indexOf(category);
+  return index === -1 ? categoryOrder.length : index;
+};
+
 const formatPrice = new Intl.NumberFormat("vi-VN", {
   style: "currency",
   currency: "VND",
@@ -56,11 +63,15 @@ export default function ServiceManagementPage() {
 
   const filteredServices = useMemo(() => {
     const normalizedSearch = search.trim().toLocaleLowerCase("vi-VN");
-    return services.filter((service) => {
-      const matchesName = service.name.toLocaleLowerCase("vi-VN").includes(normalizedSearch);
-      const matchesCategory = categoryFilter === "ALL" || service.category === categoryFilter;
-      return matchesName && matchesCategory;
-    });
+    return services
+        .filter((service) => {
+          const matchesName = service.name.toLocaleLowerCase("vi-VN").includes(normalizedSearch);
+          const matchesCategory = categoryFilter === "ALL" || service.category === categoryFilter;
+          return matchesName && matchesCategory;
+        })
+        // Nhóm theo danh mục, trong mỗi nhóm xếp theo tên (A-Z, tiếng Việt).
+        .sort((a, b) => categoryRank(a.category) - categoryRank(b.category)
+            || a.name.localeCompare(b.name, "vi-VN"));
   }, [services, search, categoryFilter]);
 
   const availableCount = services.filter((service) => service.status === "ACTIVE").length;
