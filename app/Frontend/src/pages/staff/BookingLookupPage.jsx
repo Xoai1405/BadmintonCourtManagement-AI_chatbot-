@@ -2,12 +2,12 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown, ClipboardList, Search } from "lucide-react";
 import BookingMultiSelect from "../../components/booking/BookingMultiSelect.jsx";
 import DateRangePicker from "../../components/booking/DateRangePicker.jsx";
+import { createInitialStaffBookingLookupState, useStaffBookingLookupState } from "../../context/StaffBookingLookupContext.jsx";
 import { Link } from "react-router-dom";
 import { bookingApi, bookingWorkflowLabel, bookingWorkflowState, formatBookingDate, formatBookingDays, formatBookingMoney, settlementLabel, settlementStatus, staffBookingStatuses, staffBookingTypes, staffRecurringStatuses } from "../../api/bookingApi.js";
 
-const emptyFilters = { name: "", phone: "", email: "", courtIds: [], fromDate: "", toDate: "" };
 const allStatusOptions = [
-  ...staffBookingStatuses.filter((item) => item.value !== "ALL").map((item) => ({ ...item, value: `SINGLE:${item.value}`, type: "SINGLE", group: "Đặt sân lẻ" })),
+  ...staffBookingStatuses.filter((item) => item.value !== "ALL" && item.value !== "PENDING").map((item) => ({ ...item, value: `SINGLE:${item.value}`, type: "SINGLE", group: "Đặt sân lẻ" })),
   ...staffRecurringStatuses.map((item) => ({ ...item, value: `RECURRING:${item.value}`, type: "RECURRING", group: "Lịch cố định" })),
 ];
 const paymentOptions = [{ value: "UNSETTLED", label: "Chưa kết toán" }, { value: "SETTLED", label: "Đã kết toán" }];
@@ -88,11 +88,17 @@ function ConfirmationCountdown({ expireAt }) {
 }
 
 export default function BookingLookupPage() {
-  const [filters, setFilters] = useState(emptyFilters);
-  const [query, setQuery] = useState(emptyFilters);
-  const [statuses, setStatuses] = useState([]);
-  const [paymentStatuses, setPaymentStatuses] = useState([]);
-  const [bookingType, setBookingType] = useState("ALL");
+  const { state: lookupState, setState: setLookupState } = useStaffBookingLookupState();
+  const { filters, query, statuses, paymentStatuses, bookingType } = lookupState;
+  const setLookupField = (field, nextValue) => setLookupState((previous) => ({
+    ...previous,
+    [field]: typeof nextValue === "function" ? nextValue(previous[field]) : nextValue,
+  }));
+  const setFilters = (nextValue) => setLookupField("filters", nextValue);
+  const setQuery = (nextValue) => setLookupField("query", nextValue);
+  const setStatuses = (nextValue) => setLookupField("statuses", nextValue);
+  const setPaymentStatuses = (nextValue) => setLookupField("paymentStatuses", nextValue);
+  const setBookingType = (nextValue) => setLookupField("bookingType", nextValue);
   const [bookings, setBookings] = useState([]);
   const [courts, setCourts] = useState([]);
   const [customers, setCustomers] = useState([]);
@@ -105,8 +111,21 @@ export default function BookingLookupPage() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([bookingApi.getStaffBookings(), bookingApi.getStaffBookingOptions({ includeServices: false })])
-      .then(([items, options]) => {
+    bookingApi.getStaffBookingOptions({ includeServices: false })
+      .then((options) => {
+        if (!cancelled) {
+          setCourts(options.courts);
+        }
+      })
+      .catch((err) => { if (!cancelled) setError(err.message); });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoading(true);
+    bookingApi.getStaffBookingLookup({ fromDate: query.fromDate, toDate: query.toDate, statuses })
+      .then((items) => {
         if (!cancelled) {
           const customerOptions = new Map();
           items.forEach((booking) => {
@@ -114,14 +133,14 @@ export default function BookingLookupPage() {
             if (customer?.id && !customerOptions.has(customer.id)) customerOptions.set(customer.id, customer);
           });
           setBookings(items);
-          setCourts(options.courts);
           setCustomers([...customerOptions.values()]);
+          setError("");
         }
       })
       .catch((err) => { if (!cancelled) setError(err.message); })
       .finally(() => { if (!cancelled) setIsLoading(false); });
     return () => { cancelled = true; };
-  }, []);
+  }, [query.fromDate, query.toDate, statuses]);
 
   useEffect(() => {
     if (!isCourtOpen) return;
@@ -148,17 +167,39 @@ export default function BookingLookupPage() {
     setError(""); setQuery({ ...filters, courtIds: [...filters.courtIds] });
   };
   const reset = () => {
-    setFilters(emptyFilters); setStatuses([]); setPaymentStatuses([]); setBookingType("ALL");
+    setLookupState(createInitialStaffBookingLookupState());
     setIsCourtOpen(false);
     setIsDateOpen(false);
-    setError(""); setQuery({ ...emptyFilters });
+    setError("");
   };
   const statusOptions = allStatusOptions.filter((item) => bookingType === "ALL" || item.type === bookingType);
-  const matchingBookings = bookingApi.filterStaffBookings(bookings, query);
-  const visible = matchingBookings.filter((booking) => (bookingType === "ALL" || booking.type === bookingType)
-    && (!statuses.length || statuses.includes(`${booking.type}:${booking.status}`))
-    && (!paymentStatuses.length || paymentStatuses.length === paymentOptions.length
-      || (booking.type === "SINGLE" && paymentStatuses.includes(settlementStatus(booking)))));
+  const matchingBookings = bookings.filter((booking) => {
+    const isPinned = bookingWorkflowState(booking) !== "NORMAL";
+    if (isPinned) return true;
+    if (!bookingApi.filterStaffBookings([booking], query).length) return false;
+    const matchesStatus = !statuses.length || statuses.includes(`${booking.type}:${booking.status}`);
+    const matchesPayment = !paymentStatuses.length || paymentStatuses.length === paymentOptions.length
+      || (booking.type === "SINGLE" && paymentStatuses.includes(settlementStatus(booking)));
+    return matchesStatus && matchesPayment;
+  });
+  const visible = matchingBookings.filter((booking) => bookingType === "ALL" || booking.type === bookingType)
+    .sort((first, second) => {
+      const priority = (booking) => {
+        const workflow = bookingWorkflowState(booking);
+        return workflow === "AWAITING_CONFIRMATION" ? 0 : workflow === "AWAITING_PAYMENT" ? 1 : 2;
+      };
+      const priorityDifference = priority(first) - priority(second);
+      if (priorityDifference) return priorityDifference;
+      const firstSession = first.lookupSessions?.[0];
+      const secondSession = second.lookupSessions?.[0];
+      const firstDate = firstSession?.startDate ?? first.startDate;
+      const secondDate = secondSession?.startDate ?? second.startDate;
+      const dateDifference = firstDate.localeCompare(secondDate);
+      if (dateDifference) return dateDifference;
+      const firstTime = firstSession?.startTime ?? first.startTime;
+      const secondTime = secondSession?.startTime ?? second.startTime;
+      return firstTime.localeCompare(secondTime);
+    });
   const selectedCourts = courts.filter((court) => filters.courtIds.includes(String(court.id)));
   const courtLabel = !selectedCourts.length ? "Sân: Tất cả" : selectedCourts.length === 1
     ? selectedCourts[0].name : `Sân: ${selectedCourts.length} đã chọn`;
@@ -191,7 +232,7 @@ export default function BookingLookupPage() {
             </label>)}</div>
           </div>}
         </div>
-        <DateRangePicker className="staff-date-filter" startDate={filters.fromDate} endDate={filters.toDate}
+        <DateRangePicker allowSingleDate className="staff-date-filter" startDate={filters.fromDate} endDate={filters.toDate}
           isOpen={isDateOpen} onOpen={() => { setIsCourtOpen(false); setIsDateOpen(true); }}
           onClose={() => setIsDateOpen(false)} onChange={({ startDate, endDate }) => {
             setFilters((previous) => ({ ...previous, fromDate: startDate, toDate: endDate }));
@@ -202,7 +243,7 @@ export default function BookingLookupPage() {
       <div className="staff-lookup-toolbar">
         <div className="staff-lookup-tabs" role="group" aria-label="Loại đặt sân">
           {staffBookingTypes.map((item) => <button type="button" key={item.value} className={bookingType === item.value ? "is-active" : ""} aria-pressed={bookingType === item.value}
-            onClick={() => { setBookingType(item.value); setStatuses([]); setPaymentStatuses([]); }}>{item.label}{" "}<span className="staff-lookup-tab-count">{isLoading ? "…" : error ? "–" : matchingBookings.filter((booking) => item.value === "ALL" || booking.type === item.value).length}</span></button>)}
+            onClick={() => setBookingType(item.value)}>{item.label}{" "}<span className="staff-lookup-tab-count">{isLoading ? "…" : error ? "–" : matchingBookings.filter((booking) => item.value === "ALL" || booking.type === item.value).length}</span></button>)}
         </div>
         <div className="staff-lookup-selects">
           <BookingMultiSelect label="Trạng thái" accessibleLabel="Lọc trạng thái booking" options={statusOptions} values={statuses} onChange={setStatuses} />
@@ -228,15 +269,19 @@ export default function BookingLookupPage() {
                         const workflow = bookingWorkflowState(booking);
                         const awaitingPayment = workflow === "AWAITING_PAYMENT";
                         const awaitingConfirmation = workflow === "AWAITING_CONFIRMATION";
+                        const badgeStatus = workflow === "NORMAL" ? booking.status.toLowerCase() : "pending";
+                        const lookupSessions = booking.lookupSessions ?? [];
                         return <tr key={booking.id}>
                         <td>{awaitingPayment ? <strong className="staff-lookup-code" title={booking.code}>{isRecurring ? `Gói ${booking.code}` : `BK…${String(booking.id).padStart(2, "0")}`}</strong>
                           : <Link className="staff-lookup-code" to={`/staff/bookings/${booking.id}`} title={booking.code} aria-label={booking.code}>{isRecurring ? `Gói ${booking.code}` : `BK…${String(booking.id).padStart(2, "0")}`}</Link>}
                           <span className={`staff-booking-kind${isRecurring ? " is-recurring" : ""}`}>{isRecurring ? "Lịch cố định" : "Đặt sân lẻ"}</span></td>
                         <td title={`${booking.customer.fullName} - ${booking.customer.phone} - ${booking.customer.email}`}><strong className="staff-lookup-customer-name">{booking.customer.fullName}</strong><span className="staff-lookup-customer-contact">{booking.customer.phone} · {booking.customer.email}</span></td>
                         <td>{booking.courtName}</td>
-                        <td><span className="staff-lookup-date"><time dateTime={booking.startDate}>{formatBookingDate(booking.startDate)}</time>{isRecurring && <> – <time dateTime={booking.endDate}>{formatBookingDate(booking.endDate)}</time></>}</span>
-                          <span className="staff-lookup-time">{booking.startTime} – {booking.endTime}</span>{isRecurring && <span className="staff-lookup-repeat">{formatBookingDays(booking.daysOfWeek)} · {booking.sessionCount} buổi</span>}</td>
-                        <td><span className={`staff-badge staff-badge-${booking.status.toLowerCase()}`}>{bookingWorkflowLabel(booking)}</span>
+                        <td><span className="staff-lookup-date"><time dateTime={booking.startDate}>{formatBookingDate(booking.startDate)}</time>{isRecurring && booking.endDate !== booking.startDate && <> – <time dateTime={booking.endDate}>{formatBookingDate(booking.endDate)}</time></>}</span>
+                          <span className="staff-lookup-time">{booking.startTime} – {booking.endTime}</span>{isRecurring && <>
+                            <span className="staff-lookup-repeat">{formatBookingDays(booking.daysOfWeek)} · {booking.sessionCount} buổi</span>
+                          </>}</td>
+                        <td><span className={`staff-badge staff-badge-${badgeStatus}`}>{bookingWorkflowLabel(booking)}</span>
                           {awaitingConfirmation && booking.expireAt && <ConfirmationCountdown expireAt={booking.expireAt} />}</td>
                         <td>{isRecurring ? booking.paymentStatus === "PAID"
                           ? <span className="staff-package-payment"><strong>{booking.settledSessionCount}/{booking.sessionCount} đã kết toán</strong><small>Theo từng buổi</small></span>

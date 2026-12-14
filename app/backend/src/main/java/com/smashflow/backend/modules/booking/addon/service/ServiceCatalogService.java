@@ -3,6 +3,7 @@ package com.smashflow.backend.modules.booking.addon.service;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Comparator;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,7 +21,11 @@ public class ServiceCatalogService {
 
     @Transactional(readOnly = true)
     public List<ServiceResponse> list() {
-        return repository.findByDeletedAtIsNullOrderByIdAsc().stream().map(this::toResponse).toList();
+        return repository.findByDeletedAtIsNullOrderByIdAsc().stream()
+                .sorted(Comparator
+                        .comparing((com.smashflow.backend.modules.booking.addon.model.Service s) -> s.getCategory().ordinal())
+                        .thenComparing(s -> s.getName(), String.CASE_INSENSITIVE_ORDER))
+                .map(this::toResponse).toList();
     }
 
     @Transactional

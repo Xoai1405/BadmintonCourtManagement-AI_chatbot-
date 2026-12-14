@@ -81,6 +81,24 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             """)
     List<Booking> findAllSingleBookings();
 
+    // Danh sách tra cứu của nhân viên: booking PENDING luôn được ghim đầu;
+    // các trạng thái khác chỉ lấy trong khoảng ngày đã chọn.
+    @EntityGraph(attributePaths = { "customer", "court", "createdByStaff", "paidByStaff" })
+    @Query("""
+            select b from Booking b
+            where b.recurringBooking is null
+              and (b.bookingStatus = :pendingStatus
+              or (b.bookingDate >= coalesce(:fromDate, b.bookingDate)
+                       and b.bookingDate <= coalesce(:toDate, b.bookingDate)
+                       and b.bookingStatus in :visibleStatuses))
+            order by b.bookingDate asc, b.startTime asc
+            """)
+    List<Booking> findForStaffLookup(
+            @Param("pendingStatus") BookingStatus pendingStatus,
+            @Param("fromDate") LocalDate fromDate,
+            @Param("toDate") LocalDate toDate,
+            @Param("visibleStatuses") Collection<BookingStatus> visibleStatuses);
+
     // Khóa dòng booking khi nhân viên thao tác để tránh 2 người xác nhận cùng lúc
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Booking b where b.id = :id")
@@ -89,20 +107,33 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Query("select b from Booking b left join fetch b.recurringBooking where b.bookingStatus = :status and b.expireAt is not null and b.expireAt <= :now")
     List<Booking> findExpiredBookings(@Param("status") BookingStatus status, @Param("now") LocalDateTime now);
 
-    // Đếm lượt đặt theo khách: mỗi booking lẻ = 1 lượt, mỗi gói lịch cố định = 1
-    // lượt.
-    // Trả về [customerId, số lượt]; khách chưa có booking sẽ không có dòng.
+    /** Booking đã xác nhận nhưng chưa check-in, quá giờ kết thúc theo mốc job truyền vào. */
+    @Query("""
+            select b.id from Booking b
+            where b.bookingStatus = :status
+              and (b.bookingDate < :cutoffDate
+                   or (b.bookingDate = :cutoffDate and b.endTime <= :cutoffTime))
+            """)
+    List<Long> findConfirmedBookingIdsEndingAtOrBefore(
+            @Param("status") BookingStatus status,
+            @Param("cutoffDate") LocalDate cutoffDate,
+            @Param("cutoffTime") LocalTime cutoffTime);
+
+    // Đếm lượt đặt theo khách, tách riêng (không tính booking có trạng thái excludedStatus):
+    // [customerId, số booking lẻ, số gói lịch cố định, số buổi thuộc gói].
+    // Khách chưa có booking sẽ không có dòng.
     @Query("""
             select b.customer.id,
-                   count(distinct case when r.id is null then b.id end)
-                     + count(distinct r.id)
+                   count(distinct case when r.id is null then b.id end),
+                   count(distinct r.id),
+                   count(distinct case when r.id is not null then b.id end)
             from Booking b
             left join b.recurringBooking r
             where b.customer.id in :customerIds
               and b.bookingStatus <> :excludedStatus
             group by b.customer.id
             """)
-    List<Object[]> countBookingsByCustomerIds(
+    List<Object[]> countBookingBreakdownByCustomerIds(
             @Param("customerIds") Collection<Long> customerIds,
             @Param("excludedStatus") BookingStatus excludedStatus);
 

@@ -42,7 +42,7 @@ const todayInVietnam = () => {
 
 // Lịch từ BookingHistory, dùng chung cho lịch sử khách hàng và tra cứu nhân viên.
 // Chọn ngày chỉ sửa bản nháp; onChange chỉ chạy khi Áp dụng hoặc xóa khoảng ngày.
-export default function DateRangePicker({ ref, className = "", startDate = "", endDate = "", isOpen, onOpen, onClose, onChange }) {
+export default function DateRangePicker({ ref, className = "", startDate = "", endDate = "", allowSingleDate = false, isOpen, onOpen, onClose, onChange }) {
   const instanceId = useId();
   const [draftDateRange, setDraftDateRange] = useState({ startDate: "", endDate: "" });
   const [calendarMonth, setCalendarMonth] = useState("");
@@ -80,8 +80,9 @@ export default function DateRangePicker({ ref, className = "", startDate = "", e
     setFocusedCalendarDate(`${month}-01`);
   };
   const applyDateRange = () => {
-    if (!draftDateRange.startDate || !draftDateRange.endDate) return;
-    onChange({ ...draftDateRange }); close();
+    if (!draftDateRange.startDate || (!allowSingleDate && !draftDateRange.endDate)) return;
+    onChange({ ...draftDateRange, endDate: draftDateRange.endDate || draftDateRange.startDate });
+    close();
   };
   const clearDateRange = () => {
     const emptyRange = { startDate: "", endDate: "" };
@@ -128,8 +129,8 @@ export default function DateRangePicker({ ref, className = "", startDate = "", e
       aria-label="Chọn khoảng ngày" aria-expanded={isOpen} aria-controls={`${instanceId}-range-calendar`}
       aria-haspopup="dialog" onClick={openDatePicker}>
       <CalendarDays size={18} aria-hidden="true" />
-      <span>{startDate ? formatDate(startDate) : "dd/mm/yyyy"}</span><span aria-hidden="true">–</span>
-      <span>{endDate ? formatDate(endDate) : "dd/mm/yyyy"}</span>
+      <span>{startDate ? formatDate(startDate) : "dd/mm/yyyy"}</span>
+      {(!allowSingleDate || !startDate || (endDate && endDate !== startDate)) && <><span aria-hidden="true">–</span><span>{endDate ? formatDate(endDate) : "dd/mm/yyyy"}</span></>}
     </button>
     {startDate && <button type="button" className="booking-date-clear" aria-label="Xóa khoảng ngày" onClick={clearDateRange}><X size={14} aria-hidden="true" /></button>}
     {isOpen && <div id={`${instanceId}-range-calendar`} role="dialog" aria-label="Chọn khoảng ngày" className="booking-calendar-popover">
@@ -153,9 +154,12 @@ export default function DateRangePicker({ ref, className = "", startDate = "", e
             onKeyDown={(event) => handleCalendarKey(event, day.iso)} onClick={() => selectCalendarDate(day.iso)}><span>{day.day}</span></button></td>;
         })}</tr>)}</tbody>
       </table>
-      <p className="booking-visually-hidden" role="status">{draftDateRange.endDate ? `Đã chọn ${formatDate(draftDateRange.startDate)} đến ${formatDate(draftDateRange.endDate)}.`
-        : draftDateRange.startDate ? "Chọn ngày kết thúc." : "Chọn ngày bắt đầu."}</p>
-      <button type="button" className="booking-calendar-apply" disabled={!draftDateRange.startDate || !draftDateRange.endDate} onClick={applyDateRange}>Áp dụng</button>
+      <p className="booking-visually-hidden" role="status">{draftDateRange.endDate
+        ? `Đã chọn ${formatDate(draftDateRange.startDate)} đến ${formatDate(draftDateRange.endDate)}.`
+        : draftDateRange.startDate && allowSingleDate
+          ? `Đã chọn ${formatDate(draftDateRange.startDate)}. Có thể chọn thêm ngày kết thúc để lọc khoảng.`
+          : draftDateRange.startDate ? "Chọn ngày kết thúc." : "Chọn ngày bắt đầu."}</p>
+      <button type="button" className="booking-calendar-apply" disabled={!draftDateRange.startDate || (!allowSingleDate && !draftDateRange.endDate)} onClick={applyDateRange}>Áp dụng</button>
     </div>}
   </div>;
 }

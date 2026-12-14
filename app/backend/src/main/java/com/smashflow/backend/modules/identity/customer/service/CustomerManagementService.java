@@ -26,8 +26,6 @@ public class CustomerManagementService {
         private final BookingRepository bookingRepository;
         private final RecurringBookingRepository recurringBookingRepository;
 
-        private static final String DEFAULT_COURT_IMAGE = "https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?q=80&w=2070&auto=format&fit=crop";
-
         private static final List<PaymentStatus> PAID_STATUSES = List.of(
                         PaymentStatus.PAID,
                         PaymentStatus.SETTLED);
@@ -106,7 +104,7 @@ public class CustomerManagementService {
                         String img = (r.getCourt() != null && r.getCourt().getImageUrl() != null
                                         && !r.getCourt().getImageUrl().isBlank())
                                                         ? r.getCourt().getImageUrl()
-                                                        : DEFAULT_COURT_IMAGE;
+                                                        : null;
                         map.put("imageUrl", img);
 
                         int sessionCount = r.getBookings() != null ? r.getBookings().size() : 0;
@@ -153,7 +151,7 @@ public class CustomerManagementService {
                         String img = (b.getCourt() != null && b.getCourt().getImageUrl() != null
                                         && !b.getCourt().getImageUrl().isBlank())
                                                         ? b.getCourt().getImageUrl()
-                                                        : DEFAULT_COURT_IMAGE;
+                                                        : null;
                         map.put("imageUrl", img);
 
                         list.add(map);
@@ -193,7 +191,7 @@ public class CustomerManagementService {
                         String img = (r.getCourt() != null && r.getCourt().getImageUrl() != null
                                         && !r.getCourt().getImageUrl().isBlank())
                                                         ? r.getCourt().getImageUrl()
-                                                        : DEFAULT_COURT_IMAGE;
+                                                        : null;
                         map.put("imageUrl", img);
                         map.put("courtDescription",
                                         (r.getCourt() != null && r.getCourt().getDescription() != null
@@ -324,7 +322,7 @@ public class CustomerManagementService {
                         String img = (b.getCourt() != null && b.getCourt().getImageUrl() != null
                                         && !b.getCourt().getImageUrl().isBlank())
                                                         ? b.getCourt().getImageUrl()
-                                                        : DEFAULT_COURT_IMAGE;
+                                                        : null;
                         map.put("imageUrl", img);
                         map.put("courtDescription",
                                         (b.getCourt() != null && b.getCourt().getDescription() != null

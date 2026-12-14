@@ -48,7 +48,12 @@ export default function CourtDetail() {
   const [chatDraft] = useState(() => { const d = resolveChatbotDraft(user?.id, location.state); return d?.type === "SINGLE" && Number(d.courtId) === Number(id) ? d : null; });
   const draftApplied = useRef(false);
   const [guestNoticeDismissed, setGuestNoticeDismissed] = useState(false);
-  const [selectedDate, setSelectedDate] = useState(chatDraft?.bookingDate || "");
+  // Ngày mở sẵn khi đi từ trang Danh sách sân (?date=YYYY-MM-DD)
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const dateParam = new URLSearchParams(location.search).get("date") || "";
+    const isValid = /^\d{4}-\d{2}-\d{2}$/.test(dateParam);
+    return isValid && dateParam >= toDateInputValue(new Date()) ? dateParam : "";
+  });
   const [now, setNow] = useState(null);
 
   //Cập nhật thời gian mỗi 30s

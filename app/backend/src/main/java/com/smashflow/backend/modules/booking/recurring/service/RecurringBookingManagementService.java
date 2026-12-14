@@ -1,10 +1,14 @@
 package com.smashflow.backend.modules.booking.recurring.service;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -104,6 +108,53 @@ public class RecurringBookingManagementService {
                                 .stream()
                                 .map(r -> toResponse(r, false))
                                 .toList();
+        }
+
+        @Transactional(readOnly = true)
+        public List<RecurringBookingDetailResponse> getRecurringBookingsForLookup(
+                        LocalDate fromDate,
+                        LocalDate toDate,
+                        List<RecurBookingStatus> visibleStatuses) {
+                if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
+                        throw new IllegalArgumentException("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
+                }
+                List<RecurBookingStatus> selectedStatuses = visibleStatuses == null || visibleStatuses.isEmpty()
+                                ? List.of(RecurBookingStatus.values())
+                                : visibleStatuses.stream().distinct().toList();
+                Map<Long, RecurringBookingDetailResponse> results = new LinkedHashMap<>();
+
+                for (RecurringBooking recurring : recurringBookingRepo.findPendingForStaffLookup(
+                                RecurBookingStatus.ACTIVE,
+                                BookingStatus.PENDING)) {
+                        RecurringBookingDetailResponse response = toResponse(
+                                        recurring,
+                                        session -> session.getBookingStatus() == BookingStatus.PENDING);
+                        if (isAwaitingStaffAction(response)) {
+                                results.put(response.recurringBookingId(), response);
+                        }
+                }
+
+                for (RecurringBooking recurring : recurringBookingRepo.findForStaffLookup(
+                                selectedStatuses,
+                                fromDate,
+                                toDate)) {
+                        RecurringBookingDetailResponse response = toResponse(
+                                        recurring,
+                                        session -> (fromDate == null || !session.getBookingDate().isBefore(fromDate))
+                                                        && (toDate == null || !session.getBookingDate().isAfter(toDate)));
+                        if (!isAwaitingStaffAction(response)) {
+                                results.putIfAbsent(response.recurringBookingId(), response);
+                        }
+                }
+
+                return List.copyOf(results.values());
+        }
+
+        private boolean isAwaitingStaffAction(RecurringBookingDetailResponse response) {
+                return "ACTIVE".equals(response.status())
+                                && ("UNPAID".equals(response.paymentStatus())
+                                                || ("PAID".equals(response.paymentStatus())
+                                                                && response.paidByStaffName() == null));
         }
 
         @Transactional(readOnly = true)
@@ -228,6 +279,10 @@ public class RecurringBookingManagementService {
         // ===================== MAPPING =====================
 
         private RecurringBookingDetailResponse toResponse(RecurringBooking r, boolean includeSessions) {
+                return toResponse(r, includeSessions ? session -> true : session -> false);
+        }
+
+        private RecurringBookingDetailResponse toResponse(RecurringBooking r, Predicate<Booking> includeSession) {
                 List<Booking> sessions = r.getBookings().stream()
                                 .sorted(Comparator.comparing(Booking::getBookingDate)
                                                 .thenComparing(Booking::getStartTime))
@@ -258,8 +313,8 @@ public class RecurringBookingManagementService {
 
                 User customer = r.getCustomer();
 
-                List<RecurringBookingDetailResponse.SessionInfo> sessionInfos = includeSessions
-                                ? sessions.stream()
+                List<RecurringBookingDetailResponse.SessionInfo> sessionInfos = sessions.stream()
+                                                .filter(includeSession)
                                                 .map(b -> new RecurringBookingDetailResponse.SessionInfo(
                                                                 b.getId(),
                                                                 b.getBookingCode(),
@@ -271,8 +326,7 @@ public class RecurringBookingManagementService {
                                                                 b.getCourtPrice(),
                                                                 b.getServicePrice(),
                                                                 b.getTotalAmount()))
-                                                .toList()
-                                : List.of();
+                                                .toList();
 
                 return new RecurringBookingDetailResponse(
                                 r.getId(),
