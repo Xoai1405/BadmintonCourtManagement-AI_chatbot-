@@ -1,5 +1,6 @@
 import { useAuth } from '../../hooks/useAuth';
-import { resolveChatbotDraft, clearChatbotDrafts } from '../../utils/chatbotBookingDraft';
+import AuthRequiredModal from "../../components/auth/AuthRequiredModal";
+import { claimGuestDraft, resolveChatbotDraft, saveChatbotDraft, clearChatbotDrafts } from '../../utils/chatbotBookingDraft';
 import { DAY_TO_ENUM, dayNumbers } from '../../utils/bookingWeekdays';
 import { useState, useEffect, useRef } from 'react'; //BaoDen Them
 import { courtApi } from '../../api/CourtApi'; //BaoDen Them
@@ -7,18 +8,21 @@ import { previewRecurringBookingApi, createRecurringBookingApi, bookingApi } fro
 import BookingSuccessModal from '../../components/booking/BookingSuccessModal';
 
 import { useNavigate, useLocation } from 'react-router-dom';
-import { ChevronDown, CalendarDays, Clock, MapPin, Calendar as CalendarIcon, Info, CheckCircle2, AlertCircle, MessageCircle, Wallet } from 'lucide-react';
+import { ChevronDown, CalendarDays, Clock, MapPin, Calendar as CalendarIcon, Info, CheckCircle2, AlertCircle, Wallet } from 'lucide-react';
 
 export default function RecurringBooking() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
+  const [showAuth, setShowAuth] = useState(false);
   const [chatDraft] = useState(() => {
     const draft = resolveChatbotDraft(user?.id, location.state);
     return draft?.type === 'RECURRING' ? draft : null;
   });
   const previewSequence = useRef(0);
+  const hasEdited = useRef(false);
   const invalidatePreview = () => {
+    hasEdited.current = true;
     previewSequence.current++;
     setValidationStatus('IDLE'); setPreviewResult(null); setConflicts([]); setLoading(false);
   };
@@ -157,7 +161,30 @@ export default function RecurringBooking() {
   };
 
   useEffect(() => {
-    if (chatDraft) handleValidate();
+    if (!hasEdited.current) return;
+    saveChatbotDraft(user?.id, {
+      type: 'RECURRING',
+      courtId: selectedCourt ? Number(selectedCourt) : null,
+      startTime,
+      endTime,
+      daysOfWeek: selectedDays.map(d => DAY_TO_ENUM[d]),
+      startDate,
+      endDate,
+    });
+  }, [user?.id, selectedCourt, startTime, endTime, selectedDays, startDate, endDate]);
+
+  useEffect(() => {
+    const isCompleteDraft = Boolean(
+      chatDraft &&
+      selectedCourt &&
+      startTime &&
+      endTime &&
+      selectedDays.length > 0 &&
+      startDate &&
+      endDate &&
+      calculateDuration(startTime, endTime) !== 'Giờ không hợp lệ'
+    );
+    if (isCompleteDraft) handleValidate();
     // The ref is a request counter, not a DOM ref; invalidate pending responses on unmount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     return () => { previewSequence.current++; };
@@ -168,6 +195,19 @@ export default function RecurringBooking() {
   // Hàm xử lý Đặt lịch (Chỉ chạy khi Available)
   const handleSubmitBooking = async () => {
     if (validationStatus !== "AVAILABLE" || submitting || loading) return;
+    if (!user) {
+      saveChatbotDraft(undefined, {
+        type: 'RECURRING',
+        courtId: Number(selectedCourt),
+        startTime,
+        endTime,
+        daysOfWeek: selectedDays.map(d => DAY_TO_ENUM[d]),
+        startDate,
+        endDate,
+      });
+      setShowAuth(true);
+      return;
+    }
     try {
       setSubmitting(true);
       const payload = {
@@ -206,10 +246,20 @@ export default function RecurringBooking() {
   return (
     <div className="min-h-screen bg-gray-50/50 pb-20">
 
+      <AuthRequiredModal open={showAuth} onClose={() => setShowAuth(false)}
+        onSuccess={(customer) => {
+          setShowAuth(false);
+          const state = claimGuestDraft(customer, {
+            type: 'RECURRING', courtId: Number(selectedCourt), startTime, endTime,
+            startDate, endDate, daysOfWeek: selectedDays.map(day => DAY_TO_ENUM[day]),
+          });
+          navigate(state ? location.pathname : '/', { replace: true, state });
+        }} />
       <div className="max-w-[1000px] mx-auto px-4 mt-8">
         
         <div className="mb-8">
           <h1 className="text-2xl font-bold text-gray-800 mb-1">Đăng ký lịch cố định</h1>
+          {!user && <p className="text-sm text-emerald-700">Bạn có thể xem lịch và giá trước. Vui lòng đăng nhập khi xác nhận đặt gói.</p>}
           <p className="text-sm text-gray-500">Đặt lịch chơi cố định theo tuần hoặc tháng để hưởng chiết khấu</p>
         </div>
 
@@ -501,10 +551,6 @@ export default function RecurringBooking() {
           </div>
         </div>
       </div>
-
-      <button className="fixed bottom-8 right-8 w-14 h-14 bg-[#00C475] rounded-full flex items-center justify-center text-white shadow-lg hover:bg-[#00B068] transition-colors z-40">
-        <MessageCircle size={28} />
-      </button>
 
       {/* ================= MODAL THÀNH CÔNG ================= */}
       {isSuccessModalOpen && (

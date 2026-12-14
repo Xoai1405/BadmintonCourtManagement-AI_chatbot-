@@ -122,7 +122,9 @@ export function AuthProvider({ children }) {
   // Lắng nghe các sự kiện xác thực
   useEffect(() => {
     const handleUnauthorized = () => {
-      clearAuthState();
+      // Initial refresh returns 401 for guests. Preserve their tab's draft.
+      if (user) clearAuthState();
+      else setAuthStatus(AUTH_STATUS.UNAUTHENTICATED);
     };
 
     // Đồng bộ Logout từ tab khác
@@ -200,7 +202,7 @@ export function AuthProvider({ children }) {
         handleStorageChange
       );
     };
-  }, [clearAuthState]);
+  }, [clearAuthState, user]);
 
   // Xóa Access Token và User cũ từ phiên bản localStorage trước đây
   useEffect(() => {

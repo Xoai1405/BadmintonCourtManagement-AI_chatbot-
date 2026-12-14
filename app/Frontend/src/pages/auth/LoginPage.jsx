@@ -1,3 +1,9 @@
+import {
+  claimGuestDraft,
+  clearChatbotDrafts,
+  guestDraftDestination,
+  loadChatbotDraft,
+} from "../../utils/chatbotBookingDraft";
 import { useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import LoginAndRegisterImage from "../../assets/LoginAndRegisterImage.jpg";
@@ -107,14 +113,25 @@ export default function LoginPage() {
       if (loggedInUser?.role === "CUSTOMER") {
         const pending = loadPendingBooking();
         if (pending) {
+          clearPendingBooking();
           navigate(`/customer/courts/${pending.courtId}/confirm`, {
             replace: true,
-            state: pending,
+            state: claimGuestDraft(loggedInUser, { ...pending, type: "SINGLE" }),
           });
           return;
         }
 
         const returnTo = location.state?.returnTo;
+        const guestDraft = loadChatbotDraft(null);
+        if (guestDraft) {
+          const state = claimGuestDraft(loggedInUser, guestDraft);
+          navigate(guestDraftDestination(guestDraft, returnTo), {
+            replace: true,
+            state,
+          });
+          return;
+        }
+
         if (
           typeof returnTo === "string" &&
           returnTo.startsWith("/customer/")
@@ -128,6 +145,7 @@ export default function LoginPage() {
       }
 
       clearPendingBooking();
+      clearChatbotDrafts();
       navigate("/", { replace: true });
     } catch (err) {
       setServerError(err.message || "Đăng nhập thất bại, vui lòng thử lại!");

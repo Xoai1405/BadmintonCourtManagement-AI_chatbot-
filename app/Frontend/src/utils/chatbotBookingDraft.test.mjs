@@ -31,7 +31,7 @@ test('draft storage is account isolated, expires and clears independently of pen
 });
 
 import { dayNumbers, DAY_TO_ENUM } from './bookingWeekdays.js';
-import { draftNavigationState, resolveChatbotDraft } from './chatbotBookingDraft.js';
+import { claimGuestDraft, draftNavigationState, guestDraftDestination, resolveChatbotDraft } from './chatbotBookingDraft.js';
 test('recurring handoff preserves weekdays including WED and rejects other accounts', () => {
   assert.deepEqual(dayNumbers(['MON', 'WED', 'SUN']), [0, 1, 3]);
   assert.equal(DAY_TO_ENUM[3], 'WED');
@@ -46,4 +46,66 @@ test('logout/reset invalidates router history drafts even for the same account',
   const state = draftNavigationState(1, draft);
   clearChatbotDrafts();
   assert.equal(resolveChatbotDraft(1, state), null);
+});
+
+test('guest reload, account isolation and transfer of edited choices', () => {
+  saveChatbotDraft(undefined, draft);
+  const route = draftNavigationState(undefined, draft);
+  assert.deepEqual(resolveChatbotDraft(null, route), draft);
+  assert.deepEqual(loadChatbotDraft(null), draft);
+  assert.equal(resolveChatbotDraft(3, route), null);
+  const edited = { ...draft, endTime: '19:00' };
+  const claimed = claimGuestDraft({ id: 3, role: 'CUSTOMER' }, edited);
+  assert.deepEqual(resolveChatbotDraft(3, claimed), edited);
+  assert.equal(resolveChatbotDraft(4, claimed), null);
+  assert.equal(resolveChatbotDraft(undefined, route), null);
+  assert.equal(loadChatbotDraft(undefined), null);
+  assert.equal(claimGuestDraft({ id: 4, role: 'STAFF' }, draft), null);
+  assert.equal(loadChatbotDraft(4), null);
+});
+
+import { savePendingBooking, loadPendingBooking, clearPendingBooking } from './pendingBookingStorage.js';
+test('single confirmation expires and cannot follow a different court', () => {
+  savePendingBooking(draft);
+  assert.equal(loadPendingBooking(3), null);
+  assert.equal(loadPendingBooking(2).startTime, '17:00');
+  sessionStorage.setItem('smashflow_pending_booking', JSON.stringify({ ...draft, expiresAt: 1 }));
+  assert.equal(loadPendingBooking(2), null);
+  clearPendingBooking();
+});
+
+test('recurring login transfers the current form without a price or old preview', () => {
+  const form = { type: 'RECURRING', courtId: 2, daysOfWeek: ['MON','WED','FRI'],
+    startTime: '17:00', endTime: '18:00', startDate: '2030-01-01', endDate: '2030-02-01' };
+  const state = claimGuestDraft({ role: 'CUSTOMER', id: 12 }, form);
+  assert.deepEqual(resolveChatbotDraft(12, state), form);
+  assert.equal(resolveChatbotDraft(13, state), null);
+  clearChatbotDrafts();
+  assert.equal(resolveChatbotDraft(12, state), null);
+});
+
+test('newer form edits in sessionStorage override stale router state on F5 reload', () => {
+  const initial = { type: 'RECURRING', courtId: 2, daysOfWeek: ['MON'],
+    startTime: '17:00', endTime: '18:00', startDate: '2030-01-01', endDate: '2030-02-01' };
+  saveChatbotDraft(undefined, initial);
+  const route = draftNavigationState(undefined, initial);
+  const edited = { ...initial, startTime: '18:30', endTime: '20:00' };
+  saveChatbotDraft(undefined, edited);
+  assert.deepEqual(resolveChatbotDraft(null, route), edited);
+  assert.equal(resolveChatbotDraft(9, route), null);
+  clearChatbotDrafts();
+  assert.equal(resolveChatbotDraft(null, route), null);
+});
+
+test('guestDraftDestination routes recurring, single and confirm returnTo safely', () => {
+  const recurring = { type: 'RECURRING', courtId: 2 };
+  const single = { type: 'SINGLE', courtId: 2 };
+  assert.equal(guestDraftDestination(recurring), '/customer/recurring-bookings');
+  assert.equal(guestDraftDestination(single), '/customer/courts/2');
+  assert.equal(guestDraftDestination({ type: 'SINGLE' }), '/customer/courts');
+  assert.equal(guestDraftDestination(single, '/customer/courts/2/confirm'), '/customer/courts/2/confirm');
+  assert.equal(guestDraftDestination(single, '/customer/courts/3/confirm'), '/customer/courts/3');
+  assert.equal(guestDraftDestination(recurring, '/customer/courts/2/confirm'), '/customer/courts/2');
+  assert.equal(guestDraftDestination(recurring, '/customer/recurring-bookings'), '/customer/recurring-bookings');
+  assert.equal(guestDraftDestination(single, '/staff/bookings'), '/customer/courts/2');
 });

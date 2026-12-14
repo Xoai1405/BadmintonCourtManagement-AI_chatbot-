@@ -2,7 +2,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { useRef, useState } from "react";
 import LoginAndRegisterImage from "../../assets/LoginAndRegisterImage.jpg";
 import SmashFlowLogo from "../../assets/Logo.png";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { authApi } from "../../api/authApi";
 export default function RegisterPage() {
   const [fullName, setFullName] = useState("");
@@ -21,6 +21,7 @@ export default function RegisterPage() {
   const passwordRef = useRef(null);
   const repeatPasswordRef = useRef(null);
 
+  const location = useLocation();
   const navigate = useNavigate();
   // Xóa lỗi của một trường khi người dùng nhập lại
   const clearFieldError = (field) => {
@@ -391,7 +392,11 @@ export default function RegisterPage() {
             {/* Link đăng nhập */}
             <p className="login-register-text mt-5">
               Đã có tài khoản?{" "}
-              <Link to="/login" className="login-register-link">
+              <Link
+                to="/login"
+                state={location.state}
+                className="login-register-link"
+              >
                 Đăng nhập
               </Link>
             </p>

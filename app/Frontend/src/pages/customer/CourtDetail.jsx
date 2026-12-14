@@ -1,4 +1,4 @@
-import { resolveChatbotDraft, selectDraftSlots, vietnamDate } from "../../utils/chatbotBookingDraft";
+import { draftNavigationState, resolveChatbotDraft, saveChatbotDraft, selectDraftSlots, vietnamDate } from "../../utils/chatbotBookingDraft";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
 import {
@@ -9,7 +9,6 @@ import {
   Info,
   X,
 } from "lucide-react";
-import ChatbotButton from "../../components/ChatbotButton";
 import { courtApi } from "../../api/CourtApi";
 import { useAuth } from "../../hooks/useAuth";
 import { getCourtTypeLabel } from "../../utils/CourtUtils";
@@ -50,6 +49,7 @@ export default function CourtDetail() {
   const [guestNoticeDismissed, setGuestNoticeDismissed] = useState(false);
   // Ngày mở sẵn khi đi từ trang Danh sách sân (?date=YYYY-MM-DD)
   const [selectedDate, setSelectedDate] = useState(() => {
+    if (chatDraft?.bookingDate) return chatDraft.bookingDate;
     const dateParam = new URLSearchParams(location.search).get("date") || "";
     const isValid = /^\d{4}-\d{2}-\d{2}$/.test(dateParam);
     return isValid && dateParam >= toDateInputValue(new Date()) ? dateParam : "";
@@ -145,16 +145,16 @@ export default function CourtDetail() {
     const lastSlot = selectedSlotDetails[selectedSlotDetails.length - 1];
 
     // Chuyển hướng sang trang Confirm và truyền toàn bộ dữ liệu qua State
+    const nextDraft = {
+      type: "SINGLE",
+      courtId: Number(id),
+      bookingDate: selectedDate,
+      startTime: formatTime(firstSlot.startTime),
+      endTime: formatTime(lastSlot.endTime),
+    };
+    saveChatbotDraft(user?.id, nextDraft);
     navigate(`/customer/courts/${id}/confirm`, {
-      state: {
-        courtId: Number(id),
-        bookingDate: selectedDate,
-        startTime: formatTime(firstSlot.startTime),
-        endTime: formatTime(lastSlot.endTime),
-        court,
-        selectedSlots: selectedSlotDetails,
-        previewTotalPrice: totalAmount,
-      },
+      state: draftNavigationState(user?.id, nextDraft),
     });
   };
   useEffect(() => {
@@ -438,7 +438,6 @@ export default function CourtDetail() {
         </div>
       </div>
 
-      <ChatbotButton />
     </div>
   );
 }

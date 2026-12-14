@@ -47,20 +47,17 @@ export default function Navbar() {
           </span>
         </Link>
         {(!isAuthenticated || user?.role === "CUSTOMER") && (
+          <>
+          <Link to="/customer/recurring-bookings" className="text-sm font-semibold text-emerald-700 md:hidden">Đặt gói</Link>
           <div className="hidden h-full items-center gap-8 md:flex">
             <MenuLink to="/customer/courts" label="Sân" />
 
+            <MenuLink to="/customer/recurring-bookings" label="Đặt lịch gói" />
             {isAuthenticated && user?.role === "CUSTOMER" && (
-              <>
-                <MenuLink
-                  to="/customer/recurring-bookings"
-                  label="Lịch cố định"
-                />
-
-                <MenuLink to="/customer/bookings" label="Booking của tôi" />
-              </>
+              <MenuLink to="/customer/bookings" label="Booking của tôi" />
             )}
           </div>
+          </>
         )}
         {isAuthenticated ? (
           <div className="relative">
@@ -123,6 +120,7 @@ export default function Navbar() {
             </Link>
             <Link
               to="/register"
+              state={{ returnTo: location.pathname }}
               className="rounded-lg bg-[#00C475] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#00B068]"
             >
               Đăng ký

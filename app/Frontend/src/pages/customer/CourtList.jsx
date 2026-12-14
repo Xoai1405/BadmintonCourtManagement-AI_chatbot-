@@ -2,7 +2,6 @@ import CourtCard from '../../components/CourtCard';
 import { courtApi } from '../../api/CourtApi';
 import { Calendar, Clock, Search, X } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
-import ChatbotButton from "../../components/ChatbotButton";
 import { getCourtTypeLabel } from '../../utils/CourtUtils';
 
 const COURT_TYPES = ['STANDARD_OUTDOOR', 'STANDARD_INDOOR', 'VIP_INDOOR'];
@@ -225,7 +224,6 @@ export default function CourtList() {
           </div>
         )}
 
-        <ChatbotButton/>
       </div>
 
     </div>

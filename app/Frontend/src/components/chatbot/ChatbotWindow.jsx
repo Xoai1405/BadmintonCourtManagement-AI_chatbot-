@@ -80,6 +80,10 @@ function createMessage(role, content, extra = {}) {
 function getErrorMessage(error) {
   const status = error.response?.status;
 
+  if (status === 429) {
+    return error.response?.data?.message || "Bạn đã đạt giới hạn chat. Vui lòng thử lại sau.";
+  }
+
   if (status === 401) {
     return "Phiên đăng nhập không còn hợp lệ. Bạn vui lòng đăng nhập lại nhé.";
   }
@@ -124,7 +128,12 @@ export default function ChatbotWindow({ isOpen, onClose }) {
   const active = useRef(true);
   useEffect(() => {
     active.current = true;
-    return () => { active.current = false; };
+    const resetDraft = () => { setDraft(null); setPreview(null); };
+    window.addEventListener("chatbot:draft-cleared", resetDraft);
+    return () => {
+      active.current = false;
+      window.removeEventListener("chatbot:draft-cleared", resetDraft);
+    };
   }, []);
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
@@ -217,7 +226,8 @@ export default function ChatbotWindow({ isOpen, onClose }) {
       setSupport(response.supportHandoff || null);
       setDraft(response.bookingDraft || null);
       setPreview(response.bookingPreview || null);
-      saveChatbotDraft(user?.id, response.bookingDraft);
+      if (action === "CANCEL") clearChatbotDrafts();
+      else saveChatbotDraft(user?.id, response.bookingDraft);
       // Lấy danh sách sân từ backend.
       const courts = Array.isArray(response?.courts) ? response.courts : [];
 
@@ -231,7 +241,9 @@ export default function ChatbotWindow({ isOpen, onClose }) {
     } catch (error) {
       if (!active.current) return;
       console.error("Chatbot send message error:", error);
-      try { setSupport(await chatbotApi.getSupport()); } catch { setSupport({ status: "UNAVAILABLE" }); }
+      if (error.response?.status !== 429) {
+        try { setSupport(await chatbotApi.getSupport()); } catch { setSupport({ status: "UNAVAILABLE" }); }
+      }
 
       setMessages((previous) => [
         ...previous.map((item) =>
