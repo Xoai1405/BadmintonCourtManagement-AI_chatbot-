@@ -1,4 +1,4 @@
-import { draftNavigationState, resolveChatbotDraft, selectDraftSlots, vietnamDate } from "../../utils/chatbotBookingDraft";
+import { draftNavigationState, resolveChatbotDraft, saveChatbotDraft, selectDraftSlots, vietnamDate } from "../../utils/chatbotBookingDraft";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
 import {
@@ -145,11 +145,16 @@ export default function CourtDetail() {
     const lastSlot = selectedSlotDetails[selectedSlotDetails.length - 1];
 
     // Chuyển hướng sang trang Confirm và truyền toàn bộ dữ liệu qua State
+    const nextDraft = {
+      type: "SINGLE",
+      courtId: Number(id),
+      bookingDate: selectedDate,
+      startTime: formatTime(firstSlot.startTime),
+      endTime: formatTime(lastSlot.endTime),
+    };
+    saveChatbotDraft(user?.id, nextDraft);
     navigate(`/customer/courts/${id}/confirm`, {
-      state: draftNavigationState(user?.id, {
-        type: "SINGLE", courtId: Number(id), bookingDate: selectedDate,
-        startTime: formatTime(firstSlot.startTime), endTime: formatTime(lastSlot.endTime),
-      }),
+      state: draftNavigationState(user?.id, nextDraft),
     });
   };
   useEffect(() => {

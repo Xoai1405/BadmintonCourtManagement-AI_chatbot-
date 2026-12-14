@@ -120,6 +120,7 @@ export default function Navbar() {
             </Link>
             <Link
               to="/register"
+              state={{ returnTo: location.pathname }}
               className="rounded-lg bg-[#00C475] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#00B068]"
             >
               Đăng ký

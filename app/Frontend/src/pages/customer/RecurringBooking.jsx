@@ -1,6 +1,6 @@
 import { useAuth } from '../../hooks/useAuth';
 import AuthRequiredModal from "../../components/auth/AuthRequiredModal";
-import { claimGuestDraft, resolveChatbotDraft, clearChatbotDrafts } from '../../utils/chatbotBookingDraft';
+import { claimGuestDraft, resolveChatbotDraft, saveChatbotDraft, clearChatbotDrafts } from '../../utils/chatbotBookingDraft';
 import { DAY_TO_ENUM, dayNumbers } from '../../utils/bookingWeekdays';
 import { useState, useEffect, useRef } from 'react'; //BaoDen Them
 import { courtApi } from '../../api/CourtApi'; //BaoDen Them
@@ -20,7 +20,9 @@ export default function RecurringBooking() {
     return draft?.type === 'RECURRING' ? draft : null;
   });
   const previewSequence = useRef(0);
+  const hasEdited = useRef(false);
   const invalidatePreview = () => {
+    hasEdited.current = true;
     previewSequence.current++;
     setValidationStatus('IDLE'); setPreviewResult(null); setConflicts([]); setLoading(false);
   };
@@ -159,7 +161,30 @@ export default function RecurringBooking() {
   };
 
   useEffect(() => {
-    if (chatDraft) handleValidate();
+    if (!hasEdited.current) return;
+    saveChatbotDraft(user?.id, {
+      type: 'RECURRING',
+      courtId: selectedCourt ? Number(selectedCourt) : null,
+      startTime,
+      endTime,
+      daysOfWeek: selectedDays.map(d => DAY_TO_ENUM[d]),
+      startDate,
+      endDate,
+    });
+  }, [user?.id, selectedCourt, startTime, endTime, selectedDays, startDate, endDate]);
+
+  useEffect(() => {
+    const isCompleteDraft = Boolean(
+      chatDraft &&
+      selectedCourt &&
+      startTime &&
+      endTime &&
+      selectedDays.length > 0 &&
+      startDate &&
+      endDate &&
+      calculateDuration(startTime, endTime) !== 'Giờ không hợp lệ'
+    );
+    if (isCompleteDraft) handleValidate();
     // The ref is a request counter, not a DOM ref; invalidate pending responses on unmount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     return () => { previewSequence.current++; };
@@ -171,6 +196,15 @@ export default function RecurringBooking() {
   const handleSubmitBooking = async () => {
     if (validationStatus !== "AVAILABLE" || submitting || loading) return;
     if (!user) {
+      saveChatbotDraft(undefined, {
+        type: 'RECURRING',
+        courtId: Number(selectedCourt),
+        startTime,
+        endTime,
+        daysOfWeek: selectedDays.map(d => DAY_TO_ENUM[d]),
+        startDate,
+        endDate,
+      });
       setShowAuth(true);
       return;
     }

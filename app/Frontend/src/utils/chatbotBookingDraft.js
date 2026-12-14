@@ -23,13 +23,16 @@ export function saveChatbotDraft(userId, draft) {
     else sessionStorage.setItem(PREFIX + userId, JSON.stringify({ draft, expiresAt: Date.now() + TTL }));
   } catch { /* router state still works */ }
 }
-export function loadChatbotDraft(userId) {
+function loadStoredItem(userId) {
   userId ??= 'guest';
   try {
     const item = JSON.parse(sessionStorage.getItem(PREFIX + userId));
     if (!item || item.expiresAt <= Date.now()) { sessionStorage.removeItem(PREFIX + userId); return null; }
-    return item.draft;
+    return item;
   } catch { return null; }
+}
+export function loadChatbotDraft(userId) {
+  return loadStoredItem(userId)?.draft ?? null;
 }
 export function vietnamDate(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
@@ -53,9 +56,12 @@ export function draftNavigationState(userId, draft) {
 }
 export function resolveChatbotDraft(userId, state) {
   const item = state?.chatbotDraft;
-  if (!item) return loadChatbotDraft(userId);
-  return item.userId === (userId ?? 'guest') && item.expiresAt > Date.now() &&
-    item.generation === generation() ? item.draft : null;
+  const stored = loadStoredItem(userId);
+  if (!item) return stored?.draft ?? null;
+  if (item.userId !== (userId ?? 'guest') || item.expiresAt <= Date.now() || item.generation !== generation()) {
+    return null;
+  }
+  return stored && stored.expiresAt >= item.expiresAt ? stored.draft : item.draft;
 }
 
 export function claimGuestDraft(user, draft) {
@@ -63,4 +69,17 @@ export function claimGuestDraft(user, draft) {
   if (user?.role !== 'CUSTOMER' || !user.id) return null;
   saveChatbotDraft(user.id, draft);
   return draftNavigationState(user.id, draft);
+}
+
+export function guestDraftDestination(draft, returnTo) {
+  if (typeof returnTo === 'string' && returnTo.startsWith('/customer/')) {
+    const confirmMatch = /^\/customer\/courts\/(\d+)\/confirm$/.exec(returnTo);
+    if (!confirmMatch) return returnTo;
+    return draft?.type === 'SINGLE' && Number(draft.courtId) === Number(confirmMatch[1])
+      ? returnTo
+      : `/customer/courts/${confirmMatch[1]}`;
+  }
+  if (draft?.type === 'RECURRING') return '/customer/recurring-bookings';
+  if (draft?.type === 'SINGLE' && draft.courtId) return `/customer/courts/${draft.courtId}`;
+  return '/customer/courts';
 }

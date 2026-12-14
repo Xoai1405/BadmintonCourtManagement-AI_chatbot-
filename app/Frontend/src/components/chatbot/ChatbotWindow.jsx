@@ -241,7 +241,9 @@ export default function ChatbotWindow({ isOpen, onClose }) {
     } catch (error) {
       if (!active.current) return;
       console.error("Chatbot send message error:", error);
-      try { setSupport(await chatbotApi.getSupport()); } catch { setSupport({ status: "UNAVAILABLE" }); }
+      if (error.response?.status !== 429) {
+        try { setSupport(await chatbotApi.getSupport()); } catch { setSupport({ status: "UNAVAILABLE" }); }
+      }
 
       setMessages((previous) => [
         ...previous.map((item) =>
