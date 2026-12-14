@@ -44,11 +44,30 @@ import com.smashflow.backend.modules.identity.security.userdetails.CustomUserDet
 import com.smashflow.backend.modules.identity.user.model.enums.Role;
 import com.smashflow.backend.modules.identity.user.model.enums.UserStatus;
 
-@WebMvcTest({CourtController.class, BookingController.class})
+import com.smashflow.backend.modules.booking.recurring.controller.RecurringBookingController;
+import com.smashflow.backend.modules.booking.recurring.service.RecurringBookingService;
+import com.smashflow.backend.modules.booking.recurring.service.RecurringBookingManagementService;
+
+@WebMvcTest({CourtController.class, BookingController.class, RecurringBookingController.class})
 @Import(SecurityConfig.class)
 class GuestCourtAndBookingSecurityTest {
 
     @Autowired MockMvc mvc;
+    @MockitoBean RecurringBookingService recurring;
+    @MockitoBean RecurringBookingManagementService management;
+
+    @Test void guestCanOnlyPreviewRecurring() throws Exception {
+        String path = "/api/recurring-bookings";
+        String body = """
+                {"courtId":2,"startTime":"17:00","endTime":"18:00","daysOfWeek":["WED"],
+                 "startDate":"2099-01-01","endDate":"2099-02-01"}
+                """;
+        mvc.perform(post(path + "/preview").contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isOk());
+        mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path + "/me")).andExpect(status().isUnauthorized());
+        mvc.perform(post(path + "/preview").with(user("staff").roles("STAFF"))).andExpect(status().isForbidden());
+    }
     @MockitoBean CourtService courtService;
     @MockitoBean BookingService bookingService;
     @MockitoBean JwtService jwtService;

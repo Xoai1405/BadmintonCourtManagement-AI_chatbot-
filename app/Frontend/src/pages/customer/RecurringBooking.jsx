@@ -210,6 +210,7 @@ export default function RecurringBooking() {
         
         <div className="mb-8">
           <h1 className="text-2xl font-bold text-gray-800 mb-1">Đăng ký lịch cố định</h1>
+          {!user && <p className="text-sm text-emerald-700">Bạn có thể xem lịch và giá trước. Vui lòng đăng nhập khi xác nhận đặt gói.</p>}
           <p className="text-sm text-gray-500">Đặt lịch chơi cố định theo tuần hoặc tháng để hưởng chiết khấu</p>
         </div>
 

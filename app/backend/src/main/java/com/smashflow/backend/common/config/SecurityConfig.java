@@ -73,6 +73,10 @@ public class SecurityConfig {
                                                                 "/api/admin/staffs/**",
                                                                 "/api/admin/customers/**")
                                                 .hasRole("MANAGER")
+                                                .requestMatchers(HttpMethod.POST, "/api/recurring-bookings/preview")
+                                                .access(org.springframework.security.authorization.AuthorizationManagers.anyOf(
+                                                        org.springframework.security.authorization.AuthenticatedAuthorizationManager.anonymous(),
+                                                        org.springframework.security.authorization.AuthorityAuthorizationManager.hasRole("CUSTOMER")))
                                                 .requestMatchers("/api/v1/staff/**")
                                                 .hasAnyRole("STAFF", "MANAGER")
                                                 .requestMatchers(

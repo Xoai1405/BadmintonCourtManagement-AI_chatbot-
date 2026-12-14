@@ -87,6 +87,7 @@ export default function AppRoutes() {
       {/* GUEST + CUSTOMER COURT BROWSING */}
       <Route element={<RoleRoute allowedRoles={["CUSTOMER"]} allowGuest />}>
         <Route element={<CustomerLayout />}>
+          <Route path="/customer/recurring-bookings" element={<RecurringBooking key={location.key} />} />
           <Route path="/customer/courts" element={<CourtList />} />
           <Route path="/customer/courts/:id" element={<CourtDetail key={location.key} />} />
           <Route
@@ -100,11 +101,6 @@ export default function AppRoutes() {
       <Route element={<RoleRoute allowedRoles={["CUSTOMER"]} />}>
         <Route element={<CustomerLayout />}>
           <Route path="/customer/dashboard" element={<DashboardPage />} />
-
-          <Route
-            path="/customer/recurring-bookings"
-            element={<RecurringBooking key={location.key} />}
-          />
 
           <Route path="/customer/bookings" element={<MyBookings />} />
 
