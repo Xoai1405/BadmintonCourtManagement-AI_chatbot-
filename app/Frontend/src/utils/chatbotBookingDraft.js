@@ -12,6 +12,7 @@ function generation() {
 }
 export function clearChatbotDrafts() {
   try { Object.keys(sessionStorage).filter(k => k.startsWith(PREFIX)).forEach(k => sessionStorage.removeItem(k)); } catch { /* storage unavailable */ }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("chatbot:draft-cleared"));
   memoryGeneration = `${Date.now()}-${Math.random()}`;
   try { sessionStorage.setItem(GENERATION_KEY, memoryGeneration); } catch { /* storage unavailable */ }
 }

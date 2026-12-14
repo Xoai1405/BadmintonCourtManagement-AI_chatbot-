@@ -8,8 +8,7 @@ import {
   Banknote,
   CalendarClock,
   LayoutGrid,
-  MessageCircle,
-} from "lucide-react";
+  } from "lucide-react";
 
 import { bookingApi } from "../../api/bookingApi";
 import AuthRequiredModal from "../../components/auth/AuthRequiredModal";
@@ -278,10 +277,6 @@ export default function BookingConfirm() {
           </div>
         </div>
       </div>
-
-      <button className="fixed bottom-8 right-8 w-14 h-14 bg-[#00C475] rounded-full flex items-center justify-center text-white shadow-lg hover:bg-[#00B068] transition-colors">
-        <MessageCircle size={28} />
-      </button>
 
       <AuthRequiredModal
         open={showAuthModal}

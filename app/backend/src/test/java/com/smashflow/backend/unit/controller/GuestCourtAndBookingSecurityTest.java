@@ -64,6 +64,8 @@ class GuestCourtAndBookingSecurityTest {
                 """;
         mvc.perform(post(path + "/preview").contentType(MediaType.APPLICATION_JSON).content(body))
             .andExpect(status().isOk());
+        mvc.perform(post(path + "/preview").contentType(MediaType.APPLICATION_JSON)
+                .content(body.replace("2099-02-01", "2102-02-01"))).andExpect(status().isBadRequest());
         mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isUnauthorized());
         mvc.perform(get(path + "/me")).andExpect(status().isUnauthorized());
         mvc.perform(post(path + "/preview").with(user("staff").roles("STAFF"))).andExpect(status().isForbidden());

@@ -8,7 +8,7 @@ import { previewRecurringBookingApi, createRecurringBookingApi, bookingApi } fro
 import BookingSuccessModal from '../../components/booking/BookingSuccessModal';
 
 import { useNavigate, useLocation } from 'react-router-dom';
-import { ChevronDown, CalendarDays, Clock, MapPin, Calendar as CalendarIcon, Info, CheckCircle2, AlertCircle, MessageCircle, Wallet } from 'lucide-react';
+import { ChevronDown, CalendarDays, Clock, MapPin, Calendar as CalendarIcon, Info, CheckCircle2, AlertCircle, Wallet } from 'lucide-react';
 
 export default function RecurringBooking() {
   const navigate = useNavigate();
@@ -517,10 +517,6 @@ export default function RecurringBooking() {
           </div>
         </div>
       </div>
-
-      <button className="fixed bottom-8 right-8 w-14 h-14 bg-[#00C475] rounded-full flex items-center justify-center text-white shadow-lg hover:bg-[#00B068] transition-colors z-40">
-        <MessageCircle size={28} />
-      </button>
 
       {/* ================= MODAL THÀNH CÔNG ================= */}
       {isSuccessModalOpen && (

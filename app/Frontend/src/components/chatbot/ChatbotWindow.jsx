@@ -80,6 +80,10 @@ function createMessage(role, content, extra = {}) {
 function getErrorMessage(error) {
   const status = error.response?.status;
 
+  if (status === 429) {
+    return error.response?.data?.message || "Bạn đã đạt giới hạn chat. Vui lòng thử lại sau.";
+  }
+
   if (status === 401) {
     return "Phiên đăng nhập không còn hợp lệ. Bạn vui lòng đăng nhập lại nhé.";
   }
@@ -124,7 +128,12 @@ export default function ChatbotWindow({ isOpen, onClose }) {
   const active = useRef(true);
   useEffect(() => {
     active.current = true;
-    return () => { active.current = false; };
+    const resetDraft = () => { setDraft(null); setPreview(null); };
+    window.addEventListener("chatbot:draft-cleared", resetDraft);
+    return () => {
+      active.current = false;
+      window.removeEventListener("chatbot:draft-cleared", resetDraft);
+    };
   }, []);
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
