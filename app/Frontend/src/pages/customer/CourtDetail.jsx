@@ -49,6 +49,7 @@ export default function CourtDetail() {
   const [guestNoticeDismissed, setGuestNoticeDismissed] = useState(false);
   // Ngày mở sẵn khi đi từ trang Danh sách sân (?date=YYYY-MM-DD)
   const [selectedDate, setSelectedDate] = useState(() => {
+    if (chatDraft?.bookingDate) return chatDraft.bookingDate;
     const dateParam = new URLSearchParams(location.search).get("date") || "";
     const isValid = /^\d{4}-\d{2}-\d{2}$/.test(dateParam);
     return isValid && dateParam >= toDateInputValue(new Date()) ? dateParam : "";

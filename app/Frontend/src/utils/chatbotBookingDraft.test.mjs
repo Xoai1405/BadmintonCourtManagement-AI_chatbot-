@@ -31,7 +31,7 @@ test('draft storage is account isolated, expires and clears independently of pen
 });
 
 import { dayNumbers, DAY_TO_ENUM } from './bookingWeekdays.js';
-import { draftNavigationState, resolveChatbotDraft } from './chatbotBookingDraft.js';
+import { claimGuestDraft, draftNavigationState, resolveChatbotDraft } from './chatbotBookingDraft.js';
 test('recurring handoff preserves weekdays including WED and rejects other accounts', () => {
   assert.deepEqual(dayNumbers(['MON', 'WED', 'SUN']), [0, 1, 3]);
   assert.equal(DAY_TO_ENUM[3], 'WED');
@@ -46,4 +46,20 @@ test('logout/reset invalidates router history drafts even for the same account',
   const state = draftNavigationState(1, draft);
   clearChatbotDrafts();
   assert.equal(resolveChatbotDraft(1, state), null);
+});
+
+test('guest reload, account isolation and transfer of edited choices', () => {
+  saveChatbotDraft(undefined, draft);
+  const route = draftNavigationState(undefined, draft);
+  assert.deepEqual(resolveChatbotDraft(null, route), draft);
+  assert.deepEqual(loadChatbotDraft(null), draft);
+  assert.equal(resolveChatbotDraft(3, route), null);
+  const edited = { ...draft, endTime: '19:00' };
+  const claimed = claimGuestDraft({ id: 3, role: 'CUSTOMER' }, edited);
+  assert.deepEqual(resolveChatbotDraft(3, claimed), edited);
+  assert.equal(resolveChatbotDraft(4, claimed), null);
+  assert.equal(resolveChatbotDraft(undefined, route), null);
+  assert.equal(loadChatbotDraft(undefined), null);
+  assert.equal(claimGuestDraft({ id: 4, role: 'STAFF' }, draft), null);
+  assert.equal(loadChatbotDraft(4), null);
 });

@@ -16,14 +16,14 @@ export function clearChatbotDrafts() {
   try { sessionStorage.setItem(GENERATION_KEY, memoryGeneration); } catch { /* storage unavailable */ }
 }
 export function saveChatbotDraft(userId, draft) {
-  if (!userId) return;
+  userId ??= 'guest';
   try {
     if (!draft) sessionStorage.removeItem(PREFIX + userId);
     else sessionStorage.setItem(PREFIX + userId, JSON.stringify({ draft, expiresAt: Date.now() + TTL }));
   } catch { /* router state still works */ }
 }
 export function loadChatbotDraft(userId) {
-  if (!userId) return null;
+  userId ??= 'guest';
   try {
     const item = JSON.parse(sessionStorage.getItem(PREFIX + userId));
     if (!item || item.expiresAt <= Date.now()) { sessionStorage.removeItem(PREFIX + userId); return null; }
@@ -48,9 +48,18 @@ export function selectDraftSlots(slots, draft, now = new Date()) {
   return selected.map(s => `${s.startTime}-${s.endTime}`);
 }
 export function draftNavigationState(userId, draft) {
-  return { chatbotDraft: { userId, draft, expiresAt: Date.now() + TTL, generation: generation() } };
+  return { chatbotDraft: { userId: userId ?? 'guest', draft, expiresAt: Date.now() + TTL, generation: generation() } };
 }
 export function resolveChatbotDraft(userId, state) {
   const item = state?.chatbotDraft;
-  return userId && item?.userId === userId && item.expiresAt > Date.now() && item.generation === generation() ? item.draft : loadChatbotDraft(userId);
+  if (!item) return loadChatbotDraft(userId);
+  return item.userId === (userId ?? 'guest') && item.expiresAt > Date.now() &&
+    item.generation === generation() ? item.draft : null;
+}
+
+export function claimGuestDraft(user, draft) {
+  clearChatbotDrafts();
+  if (user?.role !== 'CUSTOMER' || !user.id) return null;
+  saveChatbotDraft(user.id, draft);
+  return draftNavigationState(user.id, draft);
 }

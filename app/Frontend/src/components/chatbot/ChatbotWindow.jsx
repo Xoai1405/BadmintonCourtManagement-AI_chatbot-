@@ -217,7 +217,8 @@ export default function ChatbotWindow({ isOpen, onClose }) {
       setSupport(response.supportHandoff || null);
       setDraft(response.bookingDraft || null);
       setPreview(response.bookingPreview || null);
-      saveChatbotDraft(user?.id, response.bookingDraft);
+      if (action === "CANCEL") clearChatbotDrafts();
+      else saveChatbotDraft(user?.id, response.bookingDraft);
       // Lấy danh sách sân từ backend.
       const courts = Array.isArray(response?.courts) ? response.courts : [];
 
