@@ -100,7 +100,7 @@ public class RecurringBookingManagementService {
                 return toResponse(recurring, true);
         }
 
-        /** Khách tự hủy trọn gói chưa thanh toán khi mọi buổi còn lại còn cách ít nhất hai giờ. */
+        /** Khách tự hủy trọn gói chưa thanh toán khi mọi buổi còn lại còn cách ít nhất một giờ. */
         @Transactional
         public RecurringBookingDetailResponse cancelMyRecurringBooking(Long id, Long customerId, String reason) {
                 RecurringBooking recurring = recurringBookingRepo.findByIdForUpdate(id)
@@ -126,8 +126,8 @@ public class RecurringBookingManagementService {
                         throw new IllegalStateException("Chỉ có thể hủy gói chưa thanh toán còn buổi chưa diễn ra");
                 }
                 if (toCancel.stream().anyMatch(b -> !LocalDateTime.of(b.getBookingDate(), b.getStartTime())
-                                .isAfter(now.plusHours(2)))) {
-                        throw new IllegalStateException("Chỉ có thể hủy gói trước giờ chơi ít nhất 2 giờ");
+                                .isAfter(now.plusHours(1)))) {
+                        throw new IllegalStateException("Chỉ có thể hủy gói trước giờ chơi ít nhất 1 giờ");
                 }
 
                 for (Booking session : toCancel) {

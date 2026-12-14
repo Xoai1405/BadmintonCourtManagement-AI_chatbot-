@@ -209,6 +209,9 @@ public class BookingService {
                                 .equals(Duration.between(booking.getStartTime(), booking.getEndTime()))) {
                         throw new IllegalArgumentException("Dời lịch phải giữ nguyên thời lượng buổi");
                 }
+                if (!request.bookingDate().equals(booking.getBookingDate())) {
+                        throw new IllegalArgumentException("Khách chỉ có thể dời lịch trong cùng ngày đã đặt");
+                }
                 if (booking.getRecurringBooking() != null
                                 && (request.bookingDate().isBefore(booking.getRecurringBooking().getStartDate())
                                                 || request.bookingDate().isAfter(booking.getRecurringBooking().getEndDate()))) {
@@ -220,8 +223,8 @@ public class BookingService {
                 LocalDateTime newStart = LocalDateTime.of(request.bookingDate(), request.startTime());
                 validateBookingRequest(new CreateBookingRequest(booking.getCourt().getId(), request.bookingDate(),
                                 request.startTime(), request.endTime()), newStart, businessConfig);
-                if (!newStart.isAfter(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusHours(2))) {
-                        throw new IllegalArgumentException("Thời gian mới phải cách hiện tại ít nhất 2 giờ");
+                if (!newStart.isAfter(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusHours(1))) {
+                        throw new IllegalArgumentException("Thời gian mới phải cách hiện tại ít nhất 1 giờ");
                 }
                 if (booking.getCourt().isBlockedBetween(newStart,
                                 LocalDateTime.of(request.bookingDate(), request.endTime()))) {
@@ -582,8 +585,8 @@ public class BookingService {
                         throw new IllegalStateException("Chỉ có thể dời lịch booking đang chờ xác nhận hoặc đã xác nhận");
                 }
                 LocalDateTime start = LocalDateTime.of(booking.getBookingDate(), booking.getStartTime());
-                if (!start.isAfter(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusHours(2))) {
-                        throw new IllegalStateException("Chỉ có thể dời lịch trước giờ chơi ít nhất 2 giờ");
+                if (!start.isAfter(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusHours(1))) {
+                        throw new IllegalStateException("Chỉ có thể dời lịch trước giờ chơi ít nhất 1 giờ");
                 }
         }
 
