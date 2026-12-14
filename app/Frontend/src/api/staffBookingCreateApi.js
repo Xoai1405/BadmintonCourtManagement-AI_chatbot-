@@ -18,8 +18,8 @@ const request = async (operation, fallback) => {
   }
 };
 
-// Thứ trong tuần: số theo Date.getDay() (0 = CN) <-> enum DayOfWeek của backend (lưu ý WES = Thứ 4)
-export const DAY_NUMBER_TO_ENUM = { 1: "MON", 2: "TUE", 3: "WES", 4: "THU", 5: "FRI", 6: "SAT", 0: "SUN" };
+// Thứ trong tuần: số theo Date.getDay() (0 = CN) <-> enum DayOfWeek của backend.
+export const DAY_NUMBER_TO_ENUM = { 1: "MON", 2: "TUE", 3: "WED", 4: "THU", 5: "FRI", 6: "SAT", 0: "SUN" };
 
 // "09:00" | "09:00:00" -> "09:00"
 export const toHHMM = (time) => (time ? String(time).slice(0, 5) : "");

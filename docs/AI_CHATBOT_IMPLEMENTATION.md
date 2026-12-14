@@ -13,7 +13,7 @@ Optional request fields: `bookingDraft`, `action` (`SELECT_COURT`, `CANCEL`,
 ```
 
 For RECURRING use `startDate`, `endDate`, `daysOfWeek` instead of `bookingDate`.
-Weekdays: MON,TUE,WES,THU,FRI,SAT,SUN (existing backend spelling).
+Weekdays: MON,TUE,WED,THU,FRI,SAT,SUN.
 The chat tool updates only supplied fields; null clears a field; `cancel:true`
 clears the draft. Changing type resets the old fields. All client drafts are
 untrusted intent, not reservations. Complete drafts are checked through existing
@@ -100,7 +100,7 @@ dates relative to Vietnam time, using the real configured provider:
 2. “Đổi thành 18–19h”; ensure preview and destination use the changed interval.
 3. “5–6 giờ” → ask morning/evening, do not assume. “Mai” → Vietnam tomorrow.
 4. “Đặt cố định thứ 2, thứ 4, 17–18h” → ask start/end dates and court;
-   summary and form preserve all supplied fields and use existing WES mapping.
+   summary and form preserve all supplied fields and use the WED mapping.
 5. Introduce a booking conflict after chat preview; the destination must reload,
    show conflict and prevent partial single selection or recurring confirmation.
 6. Ask services/discounts; compare to DB. No inactive offers or invented stock.

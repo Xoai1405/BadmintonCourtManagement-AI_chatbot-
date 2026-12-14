@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.smashflow.backend.modules.booking.single.dto.request.CreateBookingRequest;
+import com.smashflow.backend.modules.booking.single.dto.request.CancelBookingRequest;
+import com.smashflow.backend.modules.booking.single.dto.request.RescheduleBookingRequest;
 import com.smashflow.backend.modules.booking.single.dto.response.BookingDetailResponse;
 import com.smashflow.backend.modules.booking.single.dto.response.BookingResponse;
 import com.smashflow.backend.modules.booking.single.model.Booking;
@@ -85,6 +87,26 @@ public class BookingController {
                         @PathVariable Long bookingId,
                         @AuthenticationPrincipal CustomUserDetails currentUser) {
                 return ResponseEntity.ok(bookingService.markPaymentSubmitted(bookingId, currentUser.getUserId()));
+        }
+
+        /** Khách tự hủy booking của mình trước giờ chơi tối thiểu hai giờ. */
+        @PatchMapping("/{bookingId}/cancel")
+        public ResponseEntity<BookingDetailResponse> cancelMyBooking(
+                        @PathVariable Long bookingId,
+                        @Valid @RequestBody CancelBookingRequest request,
+                        @AuthenticationPrincipal CustomUserDetails currentUser) {
+                return ResponseEntity.ok(bookingService.cancelBookingByCustomer(
+                                bookingId, currentUser.getUserId(), request.reason()));
+        }
+
+        /** Khách tự dời booking của mình, giữ nguyên sân và thời lượng. */
+        @PatchMapping("/{bookingId}/reschedule")
+        public ResponseEntity<BookingDetailResponse> rescheduleMyBooking(
+                        @PathVariable Long bookingId,
+                        @Valid @RequestBody RescheduleBookingRequest request,
+                        @AuthenticationPrincipal CustomUserDetails currentUser) {
+                return ResponseEntity.ok(bookingService.rescheduleBookingByCustomer(
+                                bookingId, currentUser.getUserId(), request));
         }
 
 }

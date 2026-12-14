@@ -177,6 +177,64 @@ public class BookingService {
                                 saved.getEndTime(), saved.getCourtPrice(), saved.getTotalAmount(), saved.getBookingStatus(), saved.getPaymentStatus(), saved.getExpireAt());
         }
 
+        /** Khách hủy booking của chính mình; giao dịch đã có vẫn được giữ để đối soát. */
+        @Transactional
+        public BookingDetailResponse cancelBookingByCustomer(Long bookingId, Long customerId, String reason) {
+                Booking booking = lockBooking(bookingId);
+                assertCustomerOwnsStandaloneBooking(booking, customerId);
+                assertCustomerCanCancelBooking(booking);
+
+                String trimmedReason = reason == null ? "" : reason.trim();
+                if (trimmedReason.isEmpty()) {
+                        throw new IllegalArgumentException("Vui lòng nhập lý do hủy booking");
+                }
+
+                booking.setBookingStatus(BookingStatus.CANCELLED);
+                booking.setCancelReason(trimmedReason);
+                booking.setCancelledAt(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+                booking.setExpireAt(null);
+                bookingRepo.save(booking);
+                return getBookingDetail(bookingId, customerId);
+        }
+
+        /** Khách dời booking của chính mình, giữ nguyên sân và thời lượng đã đặt. */
+        @Transactional
+        public BookingDetailResponse rescheduleBookingByCustomer(
+                        Long bookingId, Long customerId, RescheduleBookingRequest request) {
+                Booking booking = lockBooking(bookingId);
+                assertCustomerOwnsStandaloneBooking(booking, customerId);
+                assertCustomerCanRescheduleBooking(booking);
+
+                if (!Duration.between(request.startTime(), request.endTime())
+                                .equals(Duration.between(booking.getStartTime(), booking.getEndTime()))) {
+                        throw new IllegalArgumentException("Dời lịch phải giữ nguyên thời lượng buổi");
+                }
+
+                BusinessHourConfig businessConfig = businessHourConfigRepo.findById((short) 1)
+                                .orElseThrow(() -> new ResourceNotFoundException("Chưa có cấu hình giờ hoạt động"));
+                LocalDateTime newStart = LocalDateTime.of(request.bookingDate(), request.startTime());
+                validateBookingRequest(new CreateBookingRequest(booking.getCourt().getId(), request.bookingDate(),
+                                request.startTime(), request.endTime()), newStart, businessConfig);
+                if (!newStart.isAfter(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusHours(2))) {
+                        throw new IllegalArgumentException("Thời gian mới phải cách hiện tại ít nhất 2 giờ");
+                }
+                if (booking.getCourt().isBlockedBetween(newStart,
+                                LocalDateTime.of(request.bookingDate(), request.endTime()))) {
+                        throw new IllegalArgumentException("Sân đang bảo trì hoặc ngưng hoạt động trong khung giờ mới");
+                }
+                if (bookingRepo.existsOverlapExcluding(booking.getCourt().getId(), request.bookingDate(),
+                                request.startTime(), request.endTime(), booking.getId(),
+                                List.of(BookingStatus.PENDING, BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN))) {
+                        throw new BookingConflictException("Khung giờ mới đã có booking khác");
+                }
+
+                booking.setBookingDate(request.bookingDate());
+                booking.setStartTime(request.startTime());
+                booking.setEndTime(request.endTime());
+                bookingRepo.save(booking);
+                return getBookingDetail(bookingId, customerId);
+        }
+
         // ===================== NHÂN VIÊN =====================
 
         // Danh sách booking lẻ cho trang tra cứu của nhân viên
@@ -488,6 +546,34 @@ public class BookingService {
                 return bookingRepo.findByIdForUpdate(bookingId)
                                 .orElseThrow(() -> new ResourceNotFoundException(
                                                 "Không tìm thấy booking"));
+        }
+
+        private void assertCustomerOwnsStandaloneBooking(Booking booking, Long customerId) {
+                if (!booking.getCustomer().getId().equals(customerId) || booking.getRecurringBooking() != null) {
+                        throw new ResourceNotFoundException("Không tìm thấy thông tin booking");
+                }
+        }
+
+        private void assertCustomerCanCancelBooking(Booking booking) {
+                if (booking.getBookingStatus() != BookingStatus.PENDING
+                                && booking.getBookingStatus() != BookingStatus.CONFIRMED) {
+                        throw new IllegalStateException("Chỉ có thể hủy booking đang chờ xác nhận hoặc đã xác nhận");
+                }
+                LocalDateTime start = LocalDateTime.of(booking.getBookingDate(), booking.getStartTime());
+                if (!start.isAfter(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusHours(1))) {
+                        throw new IllegalStateException("Chỉ có thể hủy booking trước giờ chơi ít nhất 1 giờ");
+                }
+        }
+
+        private void assertCustomerCanRescheduleBooking(Booking booking) {
+                if (booking.getBookingStatus() != BookingStatus.PENDING
+                                && booking.getBookingStatus() != BookingStatus.CONFIRMED) {
+                        throw new IllegalStateException("Chỉ có thể dời lịch booking đang chờ xác nhận hoặc đã xác nhận");
+                }
+                LocalDateTime start = LocalDateTime.of(booking.getBookingDate(), booking.getStartTime());
+                if (!start.isAfter(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusHours(2))) {
+                        throw new IllegalStateException("Chỉ có thể dời lịch trước giờ chơi ít nhất 2 giờ");
+                }
         }
 
         private StaffBookingResponse toStaffResponse(Booking b) {

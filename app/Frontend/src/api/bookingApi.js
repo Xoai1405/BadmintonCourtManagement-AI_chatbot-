@@ -86,7 +86,7 @@ function realToStaffBooking(booking) {
   };
 }
 // Thứ trong tuần backend (MON..SUN) -> số dùng ở UI (1 = Thứ 2 ... 7 = Chủ nhật)
-const DAY_NUMBERS = { MON: 1, TUE: 2, WES: 3, WED: 3, THU: 4, FRI: 5, SAT: 6, SUN: 7 };
+const DAY_NUMBERS = { MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5, SAT: 6, SUN: 7 };
 export const toDayNumbers = (days = []) => days.map((day) => DAY_NUMBERS[day] ?? day);
 // Gói lịch cố định thật từ backend -> model UI
 export function realToPackage(pkg) {
@@ -300,12 +300,18 @@ export const bookingApi = {
 },
   markMyBookingPaymentSubmitted: async (bookingId) =>
     (await axiosClient.patch(`/api/v1/bookings/${bookingId}/payment-submitted`)).data,
+  cancelMyBooking: async (bookingId, reason) =>
+    (await axiosClient.patch(`/api/v1/bookings/${bookingId}/cancel`, { reason })).data,
+  rescheduleMyBooking: async (bookingId, payload) =>
+    (await axiosClient.patch(`/api/v1/bookings/${bookingId}/reschedule`, payload)).data,
 
   // Gói lịch cố định của khách
   getMyRecurringBookings: async () => (await axiosClient.get("/api/recurring-bookings/me")).data,
   getMyRecurringBookingDetail: async (id) => (await axiosClient.get(`/api/recurring-bookings/${id}`)).data,
   markMyRecurringPaymentSubmitted: async (id) =>
     (await axiosClient.patch(`/api/recurring-bookings/${id}/payment-submitted`)).data,
+  cancelMyRecurringBooking: async (id, reason) =>
+    (await axiosClient.patch(`/api/recurring-bookings/${id}/cancel`, { reason })).data,
 
   getBookingDetail: async(bookingId) => {
     const response = await axiosClient.get(`/api/v1/bookings/detail/${bookingId}`);

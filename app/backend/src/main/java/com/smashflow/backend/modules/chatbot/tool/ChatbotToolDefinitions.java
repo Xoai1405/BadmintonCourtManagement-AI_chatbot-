@@ -101,7 +101,7 @@ public class ChatbotToolDefinitions {
                 "endTime", Map.of("type", List.of("string", "null"), "description", "HH:mm"),
                 "startDate", Map.of("type", List.of("string", "null"), "description", "YYYY-MM-DD"),
                 "endDate", Map.of("type", List.of("string", "null"), "description", "YYYY-MM-DD"),
-                "daysOfWeek", Map.of("type", "array", "maxItems", 7, "items", Map.of("type", "string", "enum", List.of("MON", "TUE", "WES", "THU", "FRI", "SAT", "SUN"))),
+                "daysOfWeek", Map.of("type", "array", "maxItems", 7, "items", Map.of("type", "string", "enum", List.of("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"))),
                 "cancel", Map.of("type", "boolean")), "additionalProperties", false), false);
     }    private ChatModelToolDefinition catalogTool(String name, String description) {
         return new ChatModelToolDefinition(name, description, Map.of("type", "object", "properties", Map.of(), "additionalProperties", false), false);
