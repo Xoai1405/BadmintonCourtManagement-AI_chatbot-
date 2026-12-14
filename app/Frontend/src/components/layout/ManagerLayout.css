@@ -1362,6 +1362,12 @@
   box-shadow: none;
 }
 
+/* Detail nhúng không được tràn xuống footer chứa nút Đóng của dialog. */
+.customer-history-dialog .booking-history {
+  position: relative;
+  z-index: 1;
+}
+
 .customer-history-heading {
   display: flex;
   flex-shrink: 0;

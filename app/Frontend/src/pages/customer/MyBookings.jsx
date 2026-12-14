@@ -438,12 +438,8 @@ const RecurringBookingList = () => {
           <div key={pkg.recurringBookingId}
             className="grid grid-cols-1 items-start gap-4 border border-gray-200 rounded-xl p-4 hover:border-[#00C475] hover:shadow-sm transition-all lg:grid-cols-[minmax(190px,1.35fr)_minmax(75px,0.55fr)_minmax(115px,0.8fr)_minmax(175px,1.25fr)_minmax(165px,1.15fr)_minmax(160px,1.1fr)] lg:gap-3">
             <div className="flex min-w-0 items-start gap-4">
-              {pkg.courtImageUrl ? (
-                <img src={pkg.courtImageUrl} alt={pkg.courtName} className="w-[85px] h-[60px] rounded-lg object-cover"
-                  onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-              ) : (
-                <div className="w-[85px] h-[60px] rounded-lg bg-gray-100 flex items-center justify-center text-gray-400 text-xs text-center">Chưa có ảnh</div>
-              )}
+              <img src={pkg.courtImageUrl || "/images/default-court.webp"} alt={pkg.courtName} className="w-[85px] h-[60px] rounded-lg object-cover"
+                onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/images/default-court.webp"; }} />
               <div className="min-w-0">
                 <p className="text-[11px] text-gray-400 mb-0.5">Mã gói</p>
                 <p className="font-bold text-gray-800 text-[13px] break-all">{pkg.code}</p>

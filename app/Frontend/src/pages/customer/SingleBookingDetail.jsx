@@ -297,6 +297,7 @@
             sessions={sessions}
             navigate={navigate}
             onOpenCancel={() => setIsCancelModalOpen(true)}
+            onOpenPayment={() => setIsPaymentModalOpen(true)}
           />
         )}
   
@@ -312,17 +313,33 @@
         {isPaymentModalOpen && (
           <PaymentQrModal
             booking={{
-              id: booking.id,
+              id:
+                booking.type === "RECURRING"
+                  ? String(booking.id).replace(/^recurring-/, "")
+                  : booking.id,
               code: booking.code,
               total: `${new Intl.NumberFormat("vi-VN").format(booking.amount)}đ`,
-              label: "booking",
+              label:
+                booking.type === "RECURRING" ? "gói lịch cố định" : "booking",
             }}
             onClose={() => setIsPaymentModalOpen(false)}
             onConfirm={async (payment) => {
-              await bookingApi.markMyBookingPaymentSubmitted(payment.id);
+              const isRecurring = booking.type === "RECURRING";
+              await (isRecurring
+                ? bookingApi.markMyRecurringPaymentSubmitted(payment.id)
+                : bookingApi.markMyBookingPaymentSubmitted(payment.id));
               // Tải lại chi tiết (không hiện màn hình loading) để cập nhật trạng thái thanh toán
-              const refreshed = await bookingApi.getBookingDetail(payment.id);
-              if (refreshed) setBooking(normalizeBookingDetail(refreshed));
+              const refreshed = isRecurring
+                ? await bookingApi.getMyRecurringBookingDetail(payment.id)
+                : await bookingApi.getBookingDetail(payment.id);
+              if (refreshed) {
+                setBooking(
+                  isRecurring
+                    ? normalizeRecurringDetail(refreshed)
+                    : normalizeBookingDetail(refreshed),
+                );
+                if (isRecurring) setSessions(normalizeRecurringSessions(refreshed));
+              }
             }}
           />
         )}
@@ -575,12 +592,21 @@
       booking.paymentStatus === "UNPAID";
     // Nút "Dời lịch": booking lẻ Chờ xác nhận / Đã xác nhận, tự ẩn khi còn <= 1 tiếng trước giờ chơi
     const now = useNow();
+    const isSession = booking.type === "SESSION";
     const canReschedule = !embedded && canRescheduleBooking(booking, now);
+    const handleBack = () => {
+      if (onBack) {
+        onBack();
+        return;
+      }
+      navigate(
+        isSession ? `/customer/bookings/${booking.packageId}` : "/customer/bookings",
+      );
+    };
     const isConfirmed = booking.status === "CONFIRMED";
     const isCompleted = booking.status === "COMPLETED";
     // Đã thanh toán tiền sân (PAID) hoặc đã kết toán (SETTLED)
     const isPaid = ["PAID", "SETTLED"].includes(booking.paymentStatus);
-    const isSession = booking.type === "SESSION";
   
     // Trạng thái kết toán: chỉ có sau khi nhân viên xác nhận (tiền sân đã thanh toán).
     // PAID => Chưa kết toán; SETTLED (đã thu đủ tiền / bùng lịch) => Đã kết toán.
@@ -660,19 +686,12 @@
     const statusUI = getStatusUI();
   
     return (
-      <div className="min-h-screen bg-gray-50/50 pb-20">
+      <div className={`${embedded ? "min-h-0 pb-6" : "min-h-screen pb-20"} bg-gray-50/50`}>
   
         <div className="max-w-[1100px] mx-auto px-4 mt-8">
           <button
-            onClick={
-              onBack ||
-              (() =>
-                navigate(
-                  isSession
-                    ? `//customer/bookings/${booking.packageId}`
-                    : "/customer/bookings",
-                ))
-            }
+            type="button"
+            onClick={handleBack}
             className={`${embedded ? "hidden" : "flex"} items-center gap-1 text-[13px] text-[#00C475] font-medium mb-4 hover:underline w-fit`}
           >
             <ArrowLeft size={14} />{" "}
@@ -1004,15 +1023,8 @@
   
                   <div className="flex flex-wrap items-center gap-3">
                     <button
-                      onClick={
-                        onBack ||
-                        (() =>
-                          navigate(
-                            isSession
-                              ? `/customer/bookings/${booking.packageId}`
-                              : "/customer/bookings",
-                          ))
-                      }
+                      type="button"
+                      onClick={handleBack}
                       className="px-6 py-2.5 bg-white border border-gray-200 text-[#00C475] rounded-lg text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-50 transition-colors"
                     >
                       <ArrowLeft size={16} /> Quay lại
@@ -1025,25 +1037,26 @@
                         <CreditCard size={16} /> Thanh toán
                       </button>
                     )}
-                    {canReschedule && (
+                    {canReschedule && !isSession && (
                       <button
+                        type="button"
                         onClick={onOpenReschedule}
                         className="px-5 py-2.5 bg-white border border-blue-200 text-blue-500 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 hover:bg-blue-50 transition-colors"
                       >
                         <CalendarClock size={16} /> Dời lịch
                       </button>
                     )}
+                    {canReschedule && isSession && (
+                      <button
+                        type="button"
+                        onClick={onOpenReschedule}
+                        className="px-5 py-2.5 bg-white border border-blue-200 text-blue-500 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 hover:bg-blue-50 transition-colors"
+                      >
+                        <CalendarIcon size={16} /> Dời lịch buổi này
+                      </button>
+                    )}
                     {!embedded && booking.status === "PENDING" && !isPaid && (
                       <>
-                        {/* [THÊM MỚI] Gắn sự kiện Mở Modal Dời lịch */}
-                        {isSession && (
-                          <button
-                            onClick={onOpenReschedule}
-                            className="px-5 py-2.5 bg-white border border-blue-200 text-blue-500 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 hover:bg-blue-50 transition-colors"
-                          >
-                            <CalendarIcon size={16} /> Dời lịch buổi này
-                          </button>
-                        )}
                         <button
                           onClick={onOpenCancel}
                           className="px-5 py-2.5 bg-white border border-red-200 text-red-500 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 hover:bg-red-50 transition-colors"
@@ -1150,6 +1163,7 @@
     sessions,
     navigate,
     onOpenCancel,
+    onOpenPayment,
     embedded = false,
     onBack,
     onViewSession,
@@ -1226,10 +1240,11 @@
     };
   
     return (
-      <div className="min-h-screen bg-gray-50/50 pb-20">
+      <div className={`${embedded ? "min-h-0 pb-6" : "min-h-screen pb-20"} bg-gray-50/50`}>
   
         <div className="max-w-[1100px] mx-auto px-4 mt-8">
           <button
+            type="button"
             onClick={onBack || (() => navigate("/customer/bookings"))}
             className={`${embedded ? "hidden" : "flex"} items-center gap-1 text-[13px] text-[#00C475] font-medium mb-4 hover:underline w-fit`}
           >
@@ -1249,21 +1264,15 @@
             {/* ===== Cột trái: sân + trạng thái ===== */}
             <div className="w-full lg:w-1/3 space-y-6">
               <div className="bg-white rounded-2xl shadow-[0_2px_20px_-5px_rgba(0,0,0,0.05)] border border-gray-100 overflow-hidden p-6">
-                {booking.imageUrl ? (
-                  <img
-                    src={booking.imageUrl || "/images/default-court.webp"}
-                    alt={booking.courtName}
-                    className="w-full h-48 object-cover rounded-xl mb-6"
-                    onError={(e) => {
-                      e.currentTarget.onerror = null;
-                      e.currentTarget.src = "/images/default-court.webp";
-                    }}
-                  />
-                ) : (
-                  <div className="w-full h-48 rounded-xl mb-6 bg-gray-100 flex items-center justify-center text-gray-400 text-sm">
-                    Chưa có ảnh
-                  </div>
-                )}
+                <img
+                  src={booking.imageUrl || "/images/default-court.webp"}
+                  alt={booking.courtName}
+                  className="w-full h-48 object-cover rounded-xl mb-6"
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = "/images/default-court.webp";
+                  }}
+                />
                 <div className="flex items-center justify-between mb-4">
                   <div>
                     <p className="text-[11px] text-gray-400 mb-0.5">Mã gói</p>
@@ -1359,11 +1368,7 @@
                     </div>
                     <button
                       type="button"
-                      onClick={() =>
-                        window.alert(
-                          "Chức năng thanh toán sẽ được kết nối API sau.",
-                        )
-                      }
+                      onClick={onOpenPayment}
                       className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-[13px] font-semibold text-white hover:bg-emerald-600 transition-colors"
                     >
                       <CircleDollarSign size={16} /> Thanh toán{" "}
@@ -1626,6 +1631,7 @@
   
                 <div className="flex flex-wrap items-center gap-3 border-t border-gray-100 pt-6">
                   <button
+                    type="button"
                     onClick={onBack || (() => navigate("/customer/bookings"))}
                     className="px-6 py-2.5 bg-white border border-gray-200 text-[#00C475] rounded-lg text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-50 transition-colors"
                   >
