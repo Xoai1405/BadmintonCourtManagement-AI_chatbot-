@@ -156,7 +156,7 @@ export default function SingleBookingDetail({ id, booking, detail, status, isLoa
             }}><CalendarDays size={17} aria-hidden="true" />Dời lịch buổi này</button>}
           {detail && changeableStatus && onCancel && <button type="button" className="booking-cancel-button" disabled={actionPending || !beforeDeadline}
             onClick={() => { setAction("cancel"); setActionError(""); }}><Trash2 size={17} aria-hidden="true" />Hủy booking</button>}
-          {changeableStatus && (onCancel || onReschedule) && <small>Khách hàng chỉ có thể hủy hoặc đổi lịch trước giờ chơi ít nhất 2 tiếng.</small>}
+          {changeableStatus && (onCancel || onReschedule) && <small>Khách hàng chỉ có thể hủy hoặc đổi lịch trước giờ chơi ít nhất 1 tiếng.</small>}
         </footer>
         {/* Form thao tác chỉ xuất hiện khi trang sử dụng cung cấp callback tương ứng. */}
         {action && <form className="booking-action-form" onSubmit={submitAction} aria-label={action === "cancel" ? "Hủy booking" : "Dời lịch buổi này"}>

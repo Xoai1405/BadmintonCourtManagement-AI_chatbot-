@@ -1104,7 +1104,7 @@
                           <Trash2 size={16} /> Hủy booking
                         </button>
                         <span className="text-[11px] text-gray-400 ml-2 hidden lg:inline-block">
-                          (Hủy booking trước 1 tiếng, dời lịch trước 2 tiếng)
+                          (Hủy booking và dời lịch trước 1 tiếng)
                         </span>
                       </>
                     )}
