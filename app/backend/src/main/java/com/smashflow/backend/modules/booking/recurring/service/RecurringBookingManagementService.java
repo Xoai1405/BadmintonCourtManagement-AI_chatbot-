@@ -100,6 +100,50 @@ public class RecurringBookingManagementService {
                 return toResponse(recurring, true);
         }
 
+        /** Khách tự hủy trọn gói chưa thanh toán khi mọi buổi còn lại còn cách ít nhất hai giờ. */
+        @Transactional
+        public RecurringBookingDetailResponse cancelMyRecurringBooking(Long id, Long customerId, String reason) {
+                RecurringBooking recurring = recurringBookingRepo.findByIdForUpdate(id)
+                                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy gói lịch cố định"));
+                if (!recurring.getCustomer().getId().equals(customerId)) {
+                        throw new ResourceNotFoundException("Không tìm thấy gói lịch cố định");
+                }
+                String trimmedReason = reason == null ? "" : reason.trim();
+                if (trimmedReason.isEmpty()) {
+                        throw new IllegalArgumentException("Vui lòng nhập lý do hủy gói");
+                }
+                if (recurring.getStatus() != RecurBookingStatus.ACTIVE) {
+                        throw new IllegalStateException("Chỉ có thể hủy gói đang hoạt động");
+                }
+
+                LocalDateTime now = LocalDateTime.now(VN_ZONE);
+                List<Booking> toCancel = recurring.getBookings().stream()
+                                .filter(b -> b.getBookingStatus() == BookingStatus.PENDING
+                                                || b.getBookingStatus() == BookingStatus.CONFIRMED)
+                                .toList();
+                if (toCancel.isEmpty() || recurring.getBookings().stream()
+                                .anyMatch(b -> b.getPaymentStatus() != PaymentStatus.UNPAID)) {
+                        throw new IllegalStateException("Chỉ có thể hủy gói chưa thanh toán còn buổi chưa diễn ra");
+                }
+                if (toCancel.stream().anyMatch(b -> !LocalDateTime.of(b.getBookingDate(), b.getStartTime())
+                                .isAfter(now.plusHours(2)))) {
+                        throw new IllegalStateException("Chỉ có thể hủy gói trước giờ chơi ít nhất 2 giờ");
+                }
+
+                for (Booking session : toCancel) {
+                        session.setBookingStatus(BookingStatus.CANCELLED);
+                        session.setCancelReason(trimmedReason);
+                        session.setCancelledAt(now);
+                        session.setExpireAt(null);
+                }
+                bookingRepo.saveAll(toCancel);
+                recurring.setStatus(RecurBookingStatus.CANCELLED);
+                recurring.setCancelReason(trimmedReason);
+                recurring.setCancelledAt(now);
+                recurringBookingRepo.save(recurring);
+                return toResponse(recurring, true);
+        }
+
         // ===================== NHÂN VIÊN =====================
 
         @Transactional(readOnly = true)

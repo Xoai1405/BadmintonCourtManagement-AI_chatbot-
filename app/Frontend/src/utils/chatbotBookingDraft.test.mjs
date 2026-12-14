@@ -32,10 +32,10 @@ test('draft storage is account isolated, expires and clears independently of pen
 
 import { dayNumbers, DAY_TO_ENUM } from './bookingWeekdays.js';
 import { draftNavigationState, resolveChatbotDraft } from './chatbotBookingDraft.js';
-test('recurring handoff preserves weekdays including WES and rejects other accounts', () => {
-  assert.deepEqual(dayNumbers(['MON', 'WES', 'SUN']), [0, 1, 3]);
-  assert.equal(DAY_TO_ENUM[3], 'WES');
-  const recurring = { type: 'RECURRING', courtId: 2, daysOfWeek: ['WES'], startDate: '2030-12-01', endDate: '2030-12-31', startTime: '17:00', endTime: '18:00' };
+test('recurring handoff preserves weekdays including WED and rejects other accounts', () => {
+  assert.deepEqual(dayNumbers(['MON', 'WED', 'SUN']), [0, 1, 3]);
+  assert.equal(DAY_TO_ENUM[3], 'WED');
+  const recurring = { type: 'RECURRING', courtId: 2, daysOfWeek: ['WED'], startDate: '2030-12-01', endDate: '2030-12-31', startTime: '17:00', endTime: '18:00' };
   const state = draftNavigationState(1, recurring);
   assert.deepEqual(resolveChatbotDraft(1, state), recurring);
   assert.equal(resolveChatbotDraft(2, state), null);

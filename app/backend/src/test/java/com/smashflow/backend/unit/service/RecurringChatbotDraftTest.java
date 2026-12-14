@@ -16,7 +16,7 @@ class RecurringChatbotDraftTest {
     private final String from = LocalDate.now().plusDays(2).toString();
     private final String to = LocalDate.now().plusDays(32).toString();
     private Map<String,Object> fields() { return Map.of("type", "RECURRING", "courtId", 2, "startDate", from,
-            "endDate", to, "startTime", "17:00", "endTime", "18:00", "daysOfWeek", List.of("MON", "WES")); }
+            "endDate", to, "startTime", "17:00", "endTime", "18:00", "daysOfWeek", List.of("MON", "WED")); }
     @Test void previewsExistingBusinessServiceAndInvalidatesOnEdit() {
         var draft = service.update(null, fields());
         when(recurring.previewRecurringBooking(any())).thenReturn(new RecurringBookingPreviewResponse(List.of(), 8, BigDecimal.TEN, BigDecimal.valueOf(500000)));

@@ -115,6 +115,13 @@ public class RecurringBookingService {
                 request.endDate(),
                 request.daysOfWeek());
 
+        for (LocalDate sessionDate : allSessionDates) {
+            if (court.isBlockedBetween(LocalDateTime.of(sessionDate, request.startTime()),
+                    LocalDateTime.of(sessionDate, request.endTime()))) {
+                throw new IllegalArgumentException("Sân đang bảo trì hoặc ngưng hoạt động vào ngày " + sessionDate);
+            }
+        }
+
         // Chặn chia cho 0 nếu không có ngày nào khớp
         if (allSessionDates.isEmpty()) {
             throw new IllegalArgumentException(
@@ -196,7 +203,7 @@ public class RecurringBookingService {
      * Sinh danh sách tất cả ngày trong khoảng [startDate, endDate]
      * mà trùng với các thứ trong tuần được yêu cầu (daysOfWeek).
      * Mapping từ DayOfWeek enum của project sang java.time.DayOfWeek:
-     * MON→MONDAY, TUE→TUESDAY, WES→WEDNESDAY, THU→THURSDAY,
+     * MON→MONDAY, TUE→TUESDAY, WED→WEDNESDAY, THU→THURSDAY,
      * FRI→FRIDAY, SAT→SATURDAY, SUN→SUNDAY
      */
     private List<LocalDate> generateSessionDates(
@@ -218,13 +225,13 @@ public class RecurringBookingService {
 
     /**
      * Chuyển đổi java.time.DayOfWeek sang DayOfWeek enum của project.
-     * Lưu ý: WES = Wednesday (Thứ 4) theo convention trong project.
+     * WED = Wednesday (Thứ 4), theo chuẩn viết tắt ISO/English.
      */
     private DayOfWeek toProjectDayOfWeek(java.time.DayOfWeek javaDayOfWeek) {
         return switch (javaDayOfWeek) {
             case MONDAY -> DayOfWeek.MON;
             case TUESDAY -> DayOfWeek.TUE;
-            case WEDNESDAY -> DayOfWeek.WES;
+            case WEDNESDAY -> DayOfWeek.WED;
             case THURSDAY -> DayOfWeek.THU;
             case FRIDAY -> DayOfWeek.FRI;
             case SATURDAY -> DayOfWeek.SAT;
@@ -404,6 +411,13 @@ public class RecurringBookingService {
         recurringBooking.setTotalAmount(preview.totalPrice());
         recurringBooking.setStatus(RecurBookingStatus.ACTIVE);
         recurringBooking.setCreatedAt(now);
+
+        long totalMonths = ChronoUnit.MONTHS.between(request.startDate(), request.endDate());
+        if (ChronoUnit.DAYS.between(request.startDate().plusMonths(totalMonths), request.endDate()) > 0) {
+            totalMonths++;
+        }
+        discountConfigRepository.findApplicableDiscount(DiscountStatus.ACTIVE, (int) totalMonths)
+                .ifPresent(recurringBooking::setDiscountConfig);
 
         RecurringBooking savedRecurringBooking = recurringBookingRepository.save(recurringBooking);
 

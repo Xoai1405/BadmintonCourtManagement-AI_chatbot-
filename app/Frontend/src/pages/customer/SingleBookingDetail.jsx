@@ -3,7 +3,7 @@
   import { getCourtTypeLabel } from "../../utils/CourtUtils";
   import RescheduleBookingModal from "../../components/booking/RescheduleBookingModal";
   import PaymentQrModal from "../../components/booking/PaymentQrModal";
-  import { canRescheduleBooking, useNow } from "../../utils/bookingTime";
+  import { canCancelBooking, canRescheduleBooking, useNow } from "../../utils/bookingTime";
   import {
     bookingApi,
     formatBookingDays,
@@ -306,6 +306,17 @@
           <CancelModal
             booking={booking}
             onClose={() => setIsCancelModalOpen(false)}
+            onConfirm={async (reason) => {
+              if (booking.type === "RECURRING") {
+                await bookingApi.cancelMyRecurringBooking(String(booking.id).replace(/^recurring-/, ""), reason);
+              } else if (booking.type === "SINGLE") {
+                await bookingApi.cancelMyBooking(booking.id, reason);
+              } else {
+                throw new Error("Vui lòng hủy toàn bộ gói tại trang chi tiết gói.");
+              }
+              setIsCancelModalOpen(false);
+              await fetchBookingDetail();
+            }}
           />
         )}
   
@@ -349,6 +360,12 @@
           <RescheduleBookingModal
             booking={booking}
             onClose={() => setIsRescheduleModalOpen(false)}
+            onConfirm={async (payload) => {
+              if (booking.type !== "SINGLE") throw new Error("Chỉ có thể dời từng booking lẻ tại màn hình này.");
+              await bookingApi.rescheduleMyBooking(booking.id, payload);
+              await fetchBookingDetail();
+              return true;
+            }}
           />
         )}
       </>
@@ -356,13 +373,29 @@
   }
   
   // ================= COMPONENT: MODAL HỦY BOOKING =================
-  const CancelModal = ({ booking, onClose }) => {
+  const CancelModal = ({ booking, onClose, onConfirm }) => {
     const [reason, setReason] = useState("");
     const [customReason, setCustomReason] = useState("");
     const isSession = booking.type === "SESSION";
     const isRecurring = booking.type === "RECURRING";
   
     const modalTitle = isRecurring ? "Hủy lịch cố định" : "Hủy booking";
+    const [submitting, setSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState("");
+    const cancelReason = reason === "Khác" ? customReason.trim() : reason;
+
+    const submit = async () => {
+      if (!cancelReason || submitting) return;
+      setSubmitting(true);
+      setSubmitError("");
+      try {
+        await onConfirm(cancelReason);
+      } catch (error) {
+        setSubmitError(error.response?.data?.message || error.message || "Không thể hủy booking.");
+      } finally {
+        setSubmitting(false);
+      }
+    };
   
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 backdrop-blur-sm px-4">
@@ -390,7 +423,7 @@
               <div className="text-xs text-red-700/90 leading-relaxed space-y-1">
                 <p>
                   • Bạn chỉ có thể hủy booking trước thời gian chơi đã đặt trước
-                  đó 2h.
+                  đó 1 giờ.
                 </p>
                 <p>
                   • Sau khi hủy, số tiền của bạn sẽ không được hoàn trả lại trên
@@ -551,21 +584,25 @@
                   {customReason.length}/500
                 </span>
               </div>
+              {submitError && <p role="alert" className="mt-2 text-xs text-red-600">{submitError}</p>}
             </div>
           </div>
   
           <div className="p-6 border-t border-gray-100 flex items-center justify-end gap-3 bg-gray-50/50">
             <button
               onClick={onClose}
+              disabled={submitting}
               className="px-6 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-lg text-[13px] font-bold hover:bg-gray-50 transition-colors"
             >
               Hủy
             </button>
             <button
-              disabled={!reason}
-              className={`px-6 py-2.5 rounded-lg text-[13px] font-bold text-white transition-colors ${!reason ? "bg-red-300 cursor-not-allowed" : "bg-red-500 hover:bg-red-600"}`}
+              type="button"
+              onClick={submit}
+              disabled={!cancelReason || submitting}
+              className={`px-6 py-2.5 rounded-lg text-[13px] font-bold text-white transition-colors ${!cancelReason || submitting ? "bg-red-300 cursor-not-allowed" : "bg-red-500 hover:bg-red-600"}`}
             >
-              Xác nhận hủy booking
+              {submitting ? "Đang hủy..." : "Xác nhận hủy booking"}
             </button>
           </div>
         </div>
@@ -594,6 +631,7 @@
     const now = useNow();
     const isSession = booking.type === "SESSION";
     const canReschedule = !embedded && canRescheduleBooking(booking, now);
+    const canCancel = !embedded && canCancelBooking(booking, now);
     const handleBack = () => {
       if (onBack) {
         onBack();
@@ -1055,7 +1093,7 @@
                         <CalendarIcon size={16} /> Dời lịch buổi này
                       </button>
                     )}
-                    {!embedded && booking.status === "PENDING" && !isPaid && (
+                    {canCancel && (
                       <>
                         <button
                           onClick={onOpenCancel}
@@ -1064,7 +1102,7 @@
                           <Trash2 size={16} /> Hủy booking
                         </button>
                         <span className="text-[11px] text-gray-400 ml-2 hidden lg:inline-block">
-                          (Hủy booking trước 2 tiếng, dời lịch trước 1 tiếng)
+                          (Hủy booking trước 1 tiếng, dời lịch trước 2 tiếng)
                         </span>
                       </>
                     )}

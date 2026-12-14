@@ -1,6 +1,7 @@
 package com.smashflow.backend.modules.booking.recurring.controller;
 
 import com.smashflow.backend.modules.booking.recurring.dto.request.RecurringBookingPreviewRequest;
+import com.smashflow.backend.modules.booking.single.dto.request.CancelBookingRequest;
 import com.smashflow.backend.modules.booking.recurring.dto.response.RecurringBookingDetailResponse;
 import com.smashflow.backend.modules.booking.recurring.dto.response.RecurringBookingPreviewResponse;
 import com.smashflow.backend.modules.booking.recurring.dto.response.RecurringBookingResponse;
@@ -52,6 +53,15 @@ public class RecurringBookingController {
                         @PathVariable Long id,
                         @AuthenticationPrincipal CustomUserDetails currentUser) {
                 return ResponseEntity.ok(recurringBookingManagementService.markPaymentSubmitted(id, currentUser.getUserId()));
+        }
+
+        @PatchMapping("/{id}/cancel")
+        public ResponseEntity<RecurringBookingDetailResponse> cancelMyRecurringBooking(
+                        @PathVariable Long id,
+                        @Valid @RequestBody CancelBookingRequest request,
+                        @AuthenticationPrincipal CustomUserDetails currentUser) {
+                return ResponseEntity.ok(recurringBookingManagementService.cancelMyRecurringBooking(
+                                id, currentUser.getUserId(), request.reason()));
         }
 
         /**
