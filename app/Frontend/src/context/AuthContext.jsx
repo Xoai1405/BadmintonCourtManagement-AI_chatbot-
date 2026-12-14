@@ -1,3 +1,4 @@
+import { clearChatbotDrafts } from "../utils/chatbotBookingDraft";
 
 import {
   createContext,
@@ -53,6 +54,7 @@ export function AuthProvider({ children }) {
 
   // Xóa trạng thái xác thực ở Frontend
   const clearAuthState = useCallback(() => {
+    clearChatbotDrafts();
     clearAccessToken();
     setUser(null);
     setAuthStatus(AUTH_STATUS.UNAUTHENTICATED);

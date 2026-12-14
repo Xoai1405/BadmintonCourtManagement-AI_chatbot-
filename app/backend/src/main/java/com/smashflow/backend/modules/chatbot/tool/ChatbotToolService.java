@@ -129,11 +129,11 @@ public class ChatbotToolService {
                                         .toList();
 
                         // 5. Đảm bảo toàn bộ khoảng thời gian được bao phủ
-                        validateSlotCoverage(
-                                        requestedSlots,
-                                        startTime,
-                                        endTime,
-                                        expectedSlotCount);
+                        try {
+                            validateSlotCoverage(requestedSlots, startTime, endTime, expectedSlotCount);
+                        } catch (IllegalArgumentException outsideHours) {
+                            continue; // A court with different hours must not hide other available courts.
+                        }
 
                         // 6. Kiểm tra tất cả slot đều AVAILABLE
                         boolean isFullyAvailable = requestedSlots.stream()

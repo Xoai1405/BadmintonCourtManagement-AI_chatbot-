@@ -23,7 +23,10 @@ public class ChatbotToolDefinitions {
 
         return List.of(
                 searchActiveCourts(),
-                findAvailableCourts());
+                findAvailableCourts(), updateBookingDraft(),
+                catalogTool("requestSupportHandoff", "Chuyển tiếp liên hệ nhân viên khi không có thông tin chính thức hoặc khách cần hỗ trợ thêm. Không gửi tin nhắn."),
+                catalogTool("searchActiveServices", "Tra dịch vụ hoạt động và đơn giá thật. Tồn kho chưa được quản lý, không khẳng định còn hàng."),
+                catalogTool("searchActiveDiscounts", "Tra các mốc chiết khấu gói đang hoạt động. Không phải mã giảm giá; giá áp dụng lấy từ preview gói."));
     }
 
     /**
@@ -87,4 +90,19 @@ public class ChatbotToolDefinitions {
                 parameters,
                 false);
     }
-}
+    private ChatModelToolDefinition updateBookingDraft() {
+        return new ChatModelToolDefinition("updateBookingDraft",
+            "Ghi nhận hoặc sửa thông tin đặt sân khách cung cấp. Chỉ gửi các trường thay đổi; null xóa trường. Không tạo booking. cancel=true hủy nháp.",
+            Map.of("type", "object", "properties", Map.of(
+                "type", Map.of("type", "string", "enum", List.of("SINGLE", "RECURRING")),
+                "courtId", Map.of("type", List.of("integer", "null")),
+                "bookingDate", Map.of("type", List.of("string", "null"), "description", "YYYY-MM-DD"),
+                "startTime", Map.of("type", List.of("string", "null"), "description", "HH:mm"),
+                "endTime", Map.of("type", List.of("string", "null"), "description", "HH:mm"),
+                "startDate", Map.of("type", List.of("string", "null"), "description", "YYYY-MM-DD"),
+                "endDate", Map.of("type", List.of("string", "null"), "description", "YYYY-MM-DD"),
+                "daysOfWeek", Map.of("type", "array", "maxItems", 7, "items", Map.of("type", "string", "enum", List.of("MON", "TUE", "WES", "THU", "FRI", "SAT", "SUN"))),
+                "cancel", Map.of("type", "boolean")), "additionalProperties", false), false);
+    }    private ChatModelToolDefinition catalogTool(String name, String description) {
+        return new ChatModelToolDefinition(name, description, Map.of("type", "object", "properties", Map.of(), "additionalProperties", false), false);
+    }}

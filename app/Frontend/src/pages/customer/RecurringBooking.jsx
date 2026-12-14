@@ -1,26 +1,40 @@
-import React, { useState, useEffect } from 'react'; //BaoDen Them
+import { useAuth } from '../../hooks/useAuth';
+import { resolveChatbotDraft, clearChatbotDrafts } from '../../utils/chatbotBookingDraft';
+import { DAY_TO_ENUM, dayNumbers } from '../../utils/bookingWeekdays';
+import { useState, useEffect, useRef } from 'react'; //BaoDen Them
 import { courtApi } from '../../api/CourtApi'; //BaoDen Them
 import { previewRecurringBookingApi, createRecurringBookingApi, bookingApi } from '../../api/bookingApi'; //BaoDen Them
 import BookingSuccessModal from '../../components/booking/BookingSuccessModal';
 
-import { Link, useNavigate } from 'react-router-dom';
-import { ChevronDown, CalendarDays, Clock, MapPin, Search, Calendar as CalendarIcon, Info, CheckCircle2, AlertCircle, MessageCircle, X, Wallet } from 'lucide-react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { ChevronDown, CalendarDays, Clock, MapPin, Calendar as CalendarIcon, Info, CheckCircle2, AlertCircle, MessageCircle, Wallet } from 'lucide-react';
 
 export default function RecurringBooking() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { user } = useAuth();
+  const [chatDraft] = useState(() => {
+    const draft = resolveChatbotDraft(user?.id, location.state);
+    return draft?.type === 'RECURRING' ? draft : null;
+  });
+  const previewSequence = useRef(0);
+  const invalidatePreview = () => {
+    previewSequence.current++;
+    setValidationStatus('IDLE'); setPreviewResult(null); setConflicts([]); setLoading(false);
+  };
 
   // State các trường dữ liệu
-  const [selectedCourt, setSelectedCourt] = useState('');
+  const [selectedCourt, setSelectedCourt] = useState(chatDraft?.courtId ? String(chatDraft.courtId) : '');
   
   // SỬA: Đổi selectedTime thành startTime và endTime cho UI Popover
-  const [startTime, setStartTime] = useState('18:30');
-  const [endTime, setEndTime] = useState('20:00');
+  const [startTime, setStartTime] = useState(chatDraft?.startTime?.slice(0, 5) || '18:30');
+  const [endTime, setEndTime] = useState(chatDraft?.endTime?.slice(0, 5) || '20:00');
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [isConflictExpanded, setIsConflictExpanded] = useState(false);
   
-  const [selectedDays, setSelectedDays] = useState([]);
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [selectedDays, setSelectedDays] = useState(dayNumbers(chatDraft?.daysOfWeek));
+  const [startDate, setStartDate] = useState(chatDraft?.startDate || '');
+  const [endDate, setEndDate] = useState(chatDraft?.endDate || '');
 
   // State quản lý Trạng thái màn hình & Validation
   const [validationStatus, setValidationStatus] = useState('IDLE');
@@ -88,23 +102,17 @@ export default function RecurringBooking() {
   ];
 
   const handleDayToggle = (dayId) => {
+    invalidatePreview();
     setSelectedDays(prev => 
       prev.includes(dayId) ? prev.filter(d => d !== dayId) : [...prev, dayId].sort()
     );
   };
 
   // Bảng map từ ID thứ của FE sang Enum của Backend
-  const mapDayToEnum = {
-    1: "MON",
-    2: "TUE",
-    3: "WES",
-    4: "THU",
-    5: "FRI",
-    6: "SAT",
-    0: "SUN"
-  };
+  const mapDayToEnum = DAY_TO_ENUM;
 
   const handleValidate = async () => {
+    const sequence = ++previewSequence.current;
     // SỬA: Check theo startTime và endTime thay vì selectedTime
     if (!selectedCourt || !startTime || !endTime || selectedDays.length === 0 || !startDate || !endDate) {
       alert("Vui lòng nhập đầy đủ thông tin để kiểm tra lịch trống!");
@@ -128,6 +136,7 @@ export default function RecurringBooking() {
     try {
       setLoading(true);
       const data = await previewRecurringBookingApi(payload);
+      if (sequence !== previewSequence.current) return;
       setPreviewResult(data);
 
       if (data.conflictingSlotList && data.conflictingSlotList.length > 0) {
@@ -138,15 +147,27 @@ export default function RecurringBooking() {
         setConflicts([]);
       }
     } catch (error) {
+      if (sequence !== previewSequence.current) return;
+      setPreviewResult(null);
       alert(error.response?.data?.message || "Có lỗi khi kiểm tra lịch!");
       setValidationStatus('IDLE');
     } finally {
-      setLoading(false);
+      if (sequence === previewSequence.current) setLoading(false);
     }
   };
 
+  useEffect(() => {
+    if (chatDraft) handleValidate();
+    // The ref is a request counter, not a DOM ref; invalidate pending responses on unmount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => { previewSequence.current++; };
+    // Apply the incoming draft only on mount; user edits own the form thereafter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Hàm xử lý Đặt lịch (Chỉ chạy khi Available)
   const handleSubmitBooking = async () => {
+    if (validationStatus !== "AVAILABLE" || submitting || loading) return;
     try {
       setSubmitting(true);
       const payload = {
@@ -159,6 +180,7 @@ export default function RecurringBooking() {
       };
 
       const result = await createRecurringBookingApi(payload);
+      clearChatbotDrafts();
       setCreatedBookingId(result.recurringBookingId);
       setIsSuccessModalOpen(true);
     } catch (error) {
@@ -207,7 +229,7 @@ export default function RecurringBooking() {
                         value={selectedCourt}
                         onChange={(e) => {
                           setSelectedCourt(e.target.value);
-                          setValidationStatus('IDLE'); 
+                          invalidatePreview();
                         }}
                         className="w-full appearance-none bg-gray-50 border border-gray-200 rounded-xl h-[46px] pl-10 pr-10 text-[14px] text-gray-800 font-semibold outline-none focus:border-[#00C475] focus:bg-white transition-colors cursor-pointer"
                     >
@@ -259,7 +281,7 @@ export default function RecurringBooking() {
                               value={startTime}
                               onChange={(e) => {
                                 setStartTime(e.target.value);
-                                setValidationStatus('IDLE');
+                                invalidatePreview();
                               }}
                               className="w-full appearance-none border border-gray-200 rounded-lg p-2.5 text-[13px] font-bold text-gray-700 outline-none focus:border-[#00C475] cursor-pointer"
                             >
@@ -277,7 +299,7 @@ export default function RecurringBooking() {
                               value={endTime}
                               onChange={(e) => {
                                 setEndTime(e.target.value);
-                                setValidationStatus('IDLE');
+                                invalidatePreview();
                               }}
                               className="w-full appearance-none border border-gray-200 rounded-lg p-2.5 text-[13px] font-bold text-gray-700 outline-none focus:border-[#00C475] cursor-pointer"
                             >
@@ -335,7 +357,7 @@ export default function RecurringBooking() {
                       value={startDate}
                       onChange={(e) => {
                         setStartDate(e.target.value);
-                        setValidationStatus('IDLE');
+                        invalidatePreview();
                       }}
                       className="w-full bg-gray-50 border border-gray-200 rounded-xl h-[46px] pl-10 pr-4 text-[14px] text-gray-800 font-semibold outline-none focus:border-[#00C475] focus:bg-white transition-colors"
                     />
@@ -350,7 +372,7 @@ export default function RecurringBooking() {
                       value={endDate}
                       onChange={(e) => {
                         setEndDate(e.target.value);
-                        setValidationStatus('IDLE');
+                        invalidatePreview();
                       }}
                       className="w-full bg-gray-50 border border-gray-200 rounded-xl h-[46px] pl-10 pr-4 text-[14px] text-gray-800 font-semibold outline-none focus:border-[#00C475] focus:bg-white transition-colors"
                     />
