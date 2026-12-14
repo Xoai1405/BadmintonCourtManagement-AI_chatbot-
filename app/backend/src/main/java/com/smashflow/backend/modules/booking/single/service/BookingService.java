@@ -202,12 +202,17 @@ public class BookingService {
         public BookingDetailResponse rescheduleBookingByCustomer(
                         Long bookingId, Long customerId, RescheduleBookingRequest request) {
                 Booking booking = lockBooking(bookingId);
-                assertCustomerOwnsStandaloneBooking(booking, customerId);
+                assertCustomerOwnsBooking(booking, customerId);
                 assertCustomerCanRescheduleBooking(booking);
 
                 if (!Duration.between(request.startTime(), request.endTime())
                                 .equals(Duration.between(booking.getStartTime(), booking.getEndTime()))) {
                         throw new IllegalArgumentException("Dời lịch phải giữ nguyên thời lượng buổi");
+                }
+                if (booking.getRecurringBooking() != null
+                                && (request.bookingDate().isBefore(booking.getRecurringBooking().getStartDate())
+                                                || request.bookingDate().isAfter(booking.getRecurringBooking().getEndDate()))) {
+                        throw new IllegalArgumentException("Ngày dời lịch phải nằm trong thời gian áp dụng của gói");
                 }
 
                 BusinessHourConfig businessConfig = businessHourConfigRepo.findById((short) 1)
@@ -550,6 +555,12 @@ public class BookingService {
 
         private void assertCustomerOwnsStandaloneBooking(Booking booking, Long customerId) {
                 if (!booking.getCustomer().getId().equals(customerId) || booking.getRecurringBooking() != null) {
+                        throw new ResourceNotFoundException("Không tìm thấy thông tin booking");
+                }
+        }
+
+        private void assertCustomerOwnsBooking(Booking booking, Long customerId) {
+                if (!booking.getCustomer().getId().equals(customerId)) {
                         throw new ResourceNotFoundException("Không tìm thấy thông tin booking");
                 }
         }

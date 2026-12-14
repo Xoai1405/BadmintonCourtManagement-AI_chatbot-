@@ -361,7 +361,9 @@
             booking={booking}
             onClose={() => setIsRescheduleModalOpen(false)}
             onConfirm={async (payload) => {
-              if (booking.type !== "SINGLE") throw new Error("Chỉ có thể dời từng booking lẻ tại màn hình này.");
+              if (!["SINGLE", "SESSION"].includes(booking.type)) {
+                throw new Error("Vui lòng chọn một buổi cụ thể để dời lịch.");
+              }
               await bookingApi.rescheduleMyBooking(booking.id, payload);
               await fetchBookingDetail();
               return true;
