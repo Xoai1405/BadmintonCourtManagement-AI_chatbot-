@@ -16,6 +16,7 @@ import com.smashflow.backend.modules.booking.recurring.repository.RecurringBooki
 import com.smashflow.backend.modules.booking.single.model.Booking;
 import com.smashflow.backend.modules.booking.single.model.enums.BookingStatus;
 import com.smashflow.backend.modules.booking.single.repository.BookingRepository;
+import com.smashflow.backend.modules.booking.notification.BookingNotificationService;
 
 /** Cancels expired holds in the database, independent of whether a browser is open. */
 @Service
@@ -25,9 +26,15 @@ public class BookingExpiryJob {
     private final BookingRepository bookingRepo;
     private final RecurringBookingRepository recurringRepo;
 
-    public BookingExpiryJob(BookingRepository bookingRepo, RecurringBookingRepository recurringRepo) {
+    private final BookingNotificationService notificationService;
+
+    public BookingExpiryJob(
+            BookingRepository bookingRepo,
+            RecurringBookingRepository recurringRepo,
+            BookingNotificationService notificationService) {
         this.bookingRepo = bookingRepo;
         this.recurringRepo = recurringRepo;
+        this.notificationService = notificationService;
     }
 
     @Scheduled(fixedDelay = 5_000)
@@ -37,16 +44,23 @@ public class BookingExpiryJob {
         List<Booking> expired = bookingRepo.findExpiredBookings(BookingStatus.PENDING, now);
         Set<Long> recurringIds = new HashSet<>();
         for (Booking booking : expired) {
-            if (booking.getRecurringBooking() == null) cancel(booking, now);
-            else recurringIds.add(booking.getRecurringBooking().getId());
+            if (booking.getRecurringBooking() == null) {
+                cancel(booking, now);
+                notificationService.sendBookingExpired(booking);
+            } else {
+                recurringIds.add(booking.getRecurringBooking().getId());
+            }
         }
         for (Long recurringId : recurringIds) {
             RecurringBooking recurring = recurringRepo.findByIdForUpdate(recurringId).orElse(null);
             if (recurring == null || recurring.getStatus() != RecurBookingStatus.ACTIVE) continue;
-            recurring.getBookings().stream().filter(b -> b.getBookingStatus() == BookingStatus.PENDING).forEach(b -> cancel(b, now));
+            recurring.getBookings().stream()
+                    .filter(b -> b.getBookingStatus() == BookingStatus.PENDING)
+                    .forEach(b -> cancel(b, now));
             recurring.setStatus(RecurBookingStatus.CANCELLED);
             recurring.setCancelReason(EXPIRED_REASON);
             recurring.setCancelledAt(now);
+            notificationService.sendRecurringBookingExpired(recurring);
         }
     }
 
