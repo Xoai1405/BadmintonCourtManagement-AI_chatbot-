@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Eye, EyeOff, Lock, X } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 
 export default function AuthRequiredModal({ open, onClose, onSuccess }) {
   const { login } = useAuth();
+  const location = useLocation();
 
   const [emailOrPhoneNumber, setEmailOrPhoneNumber] = useState("");
   const [password, setPassword] = useState("");
@@ -107,7 +108,7 @@ export default function AuthRequiredModal({ open, onClose, onSuccess }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 px-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/55 px-4 backdrop-blur-[2px]"
       onClick={(e) => {
         if (e.target === e.currentTarget && !loading) {
           onClose();
@@ -263,7 +264,11 @@ export default function AuthRequiredModal({ open, onClose, onSuccess }) {
 
           <p className="login-register-text">
             Chưa có tài khoản?{" "}
-            <Link to="/register" className="login-register-link">
+            <Link
+              to="/register"
+              state={{ returnTo: location.pathname }}
+              className="login-register-link"
+            >
               Đăng ký ngay
             </Link>
           </p>

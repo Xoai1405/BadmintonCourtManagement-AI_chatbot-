@@ -72,7 +72,11 @@ public class RecurringBookingController {
          */
         @PostMapping("/preview")
         public ResponseEntity<RecurringBookingPreviewResponse> previewRecurringBooking(
-                        @Valid @RequestBody RecurringBookingPreviewRequest request) {
+                        @Valid @RequestBody RecurringBookingPreviewRequest request, java.security.Principal principal) {
+                // Anonymous previews check each session individually, just like chatbot previews.
+                if (principal == null && request.endDate().isAfter(request.startDate().plusYears(2))) {
+                        throw new IllegalArgumentException("Vui lòng chọn chu kỳ tối đa 2 năm.");
+                }
 
                 RecurringBookingPreviewResponse response = recurringBookingService.previewRecurringBooking(request);
 
