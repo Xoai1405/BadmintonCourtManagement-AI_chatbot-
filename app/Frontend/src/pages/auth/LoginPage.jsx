@@ -1,3 +1,4 @@
+import { claimGuestDraft } from "../../utils/chatbotBookingDraft";
 import { useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import LoginAndRegisterImage from "../../assets/LoginAndRegisterImage.jpg";
@@ -107,9 +108,10 @@ export default function LoginPage() {
       if (loggedInUser?.role === "CUSTOMER") {
         const pending = loadPendingBooking();
         if (pending) {
+          clearPendingBooking();
           navigate(`/customer/courts/${pending.courtId}/confirm`, {
             replace: true,
-            state: pending,
+            state: claimGuestDraft(loggedInUser, pending),
           });
           return;
         }

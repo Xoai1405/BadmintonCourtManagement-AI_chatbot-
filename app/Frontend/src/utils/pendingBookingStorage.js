@@ -16,7 +16,7 @@ function isValidDraft(draft) {
 export function savePendingBooking(bookingData) {
   if (!isValidDraft(bookingData)) return;
   try {
-    sessionStorage.setItem(PENDING_BOOKING_KEY, JSON.stringify(bookingData));
+    sessionStorage.setItem(PENDING_BOOKING_KEY, JSON.stringify({ ...bookingData, expiresAt: Date.now() + 30 * 60 * 1000 }));
   } catch {
     // Bỏ qua nếu trình duyệt chặn sessionStorage
   }
@@ -27,7 +27,7 @@ export function loadPendingBooking(expectedCourtId) {
     const raw = sessionStorage.getItem(PENDING_BOOKING_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (!isValidDraft(parsed)) {
+    if (!isValidDraft(parsed) || !(parsed.expiresAt > Date.now())) {
       sessionStorage.removeItem(PENDING_BOOKING_KEY);
       return null;
     }

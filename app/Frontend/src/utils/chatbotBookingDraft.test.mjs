@@ -63,3 +63,23 @@ test('guest reload, account isolation and transfer of edited choices', () => {
   assert.equal(claimGuestDraft({ id: 4, role: 'STAFF' }, draft), null);
   assert.equal(loadChatbotDraft(4), null);
 });
+
+import { savePendingBooking, loadPendingBooking, clearPendingBooking } from './pendingBookingStorage.js';
+test('single confirmation expires and cannot follow a different court', () => {
+  savePendingBooking(draft);
+  assert.equal(loadPendingBooking(3), null);
+  assert.equal(loadPendingBooking(2).startTime, '17:00');
+  sessionStorage.setItem('smashflow_pending_booking', JSON.stringify({ ...draft, expiresAt: 1 }));
+  assert.equal(loadPendingBooking(2), null);
+  clearPendingBooking();
+});
+
+test('recurring login transfers the current form without a price or old preview', () => {
+  const form = { type: 'RECURRING', courtId: 2, daysOfWeek: ['MON','WED','FRI'],
+    startTime: '17:00', endTime: '18:00', startDate: '2030-01-01', endDate: '2030-02-01' };
+  const state = claimGuestDraft({ role: 'CUSTOMER', id: 12 }, form);
+  assert.deepEqual(resolveChatbotDraft(12, state), form);
+  assert.equal(resolveChatbotDraft(13, state), null);
+  clearChatbotDrafts();
+  assert.equal(resolveChatbotDraft(12, state), null);
+});

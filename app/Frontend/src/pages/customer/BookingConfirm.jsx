@@ -1,4 +1,5 @@
-import { clearChatbotDrafts } from "../../utils/chatbotBookingDraft";
+import { courtApi } from "../../api/CourtApi";
+import { claimGuestDraft, resolveChatbotDraft, selectDraftSlots, clearChatbotDrafts } from "../../utils/chatbotBookingDraft";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
@@ -17,7 +18,6 @@ import { getCourtTypeLabel } from "../../utils/CourtUtils";
 import BookingSuccessModal from "../../components/booking/BookingSuccessModal";
 import {
   clearPendingBooking,
-  loadPendingBooking,
   savePendingBooking,
 } from "../../utils/pendingBookingStorage";
 
@@ -25,20 +25,14 @@ export default function BookingConfirm() {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
+  const { user } = useAuth();
+  const [draft] = useState(() => location.state?.chatbotDraft
+    ? resolveChatbotDraft(user?.id, location.state) : null);
+  const [bookingData, setBookingData] = useState(null);
 
-  // Ưu tiên state điều hướng từ CourtDetail; fallback sang sessionStorage
-  // khi khách vừa hoàn tất đăng ký / xác thực email / đăng nhập quay lại.
-  const [bookingData] = useState(() => location.state ?? loadPendingBooking(id));
-
-  const courtId = Number(bookingData?.courtId);
-  const bookingDate = bookingData?.bookingDate;
-  const startTime = bookingData?.startTime;
-  const endTime = bookingData?.endTime;
-
-  const hasValidBookingData = Boolean(
-    courtId && bookingDate && startTime && endTime,
-  );
+  const { courtId, bookingDate, startTime, endTime } = draft ?? {};
+  const hasValidBookingData = draft?.type === "SINGLE" && Number(id) === Number(courtId)
+    && bookingDate && startTime && endTime;
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -47,34 +41,39 @@ export default function BookingConfirm() {
   const [bookingResult, setBookingResult] = useState(null);
   useEffect(() => {
     if (!hasValidBookingData) {
-      navigate(`/customer/courts/${id}`, { replace: true });
+      navigate('/customer/courts/' + id, { replace: true });
+      return;
     }
-  }, [hasValidBookingData, id, navigate]);
+    let active = true;
+    Promise.all([courtApi.getCourt(id), courtApi.getAvailability(id, bookingDate)])
+      .then(([court, { slots }]) => {
+        if (!active) return;
+        const ids = selectDraftSlots(slots, draft);
+        if (!ids) {
+          setSubmitError('Khung giờ ' + startTime + '–' + endTime + ' ngày ' + bookingDate + ' không còn trống. Vui lòng chọn lại.');
+          return;
+        }
+        const selectedSlots = slots.filter(s => ids.includes(s.startTime + '-' + s.endTime));
+        setBookingData({ court, selectedSlots });
+      })
+      .catch(() => {
+        if (active) setSubmitError('Không thể kiểm tra lịch sân. Vui lòng thử lại.');
+      });
+    return () => { active = false; };
+  }, [bookingDate, draft, endTime, hasValidBookingData, id, navigate, startTime]);
 
-  // Không render màn mock nếu người dùng vào URL trực tiếp.
-  if (!hasValidBookingData) {
-    return null;
-  }
+  if (!bookingData) return (
+    <div className="p-6" role="status">
+      {submitError || "Đang kiểm tra lịch và giá sân…"}
+      {submitError && <button className="ml-3 underline" onClick={() => navigate('/customer/courts/' + id)}>Chọn lại</button>}
+    </div>
+  );
 
-  // court và selectedSlots chỉ phục vụ hiển thị preview.
-  // Backend không tin dữ liệu này để tạo booking.
-  const court = bookingData.court ?? {
-    id: courtId,
-    name: `Sân ${courtId}`,
-    courtType: null,
-  };
-
-  const selectedSlots = Array.isArray(bookingData.selectedSlots)
-    ? bookingData.selectedSlots
-    : [];
-
+  const { court, selectedSlots } = bookingData;
   const slotCount = selectedSlots.length;
   const durationHours = slotCount * 0.5;
 
-  // Hỗ trợ cả state cũ totalPrice lẫn state mới previewTotalPrice.
-  const previewTotalPrice = Number(
-    bookingData.previewTotalPrice ?? bookingData.totalPrice ?? 0,
-  );
+  const previewTotalPrice = selectedSlots.reduce((sum, slot) => sum + Number(slot.price) / 2, 0);
 
   const unitPrice = Number(
     court.priceNormalHour ?? court.basePrice ?? court.price_normal_hour ?? 0,
@@ -111,16 +110,8 @@ export default function BookingConfirm() {
   };
 
   const handleConfirmBooking = async () => {
-    if (!isAuthenticated) {
-      savePendingBooking({
-        courtId,
-        bookingDate,
-        startTime,
-        endTime,
-        court,
-        selectedSlots,
-        previewTotalPrice,
-      });
+    if (!user) {
+      savePendingBooking(draft);
       setShowAuthModal(true);
       return;
     }
@@ -128,20 +119,15 @@ export default function BookingConfirm() {
     await submitBooking();
   };
 
-  const handleAuthSuccess = async (loggedInUser) => {
+  const handleAuthSuccess = (loggedInUser) => {
     setShowAuthModal(false);
-
-    if (loggedInUser?.role && loggedInUser.role !== "CUSTOMER") {
-      clearPendingBooking();
-      clearChatbotDrafts();
-      navigate("/", { replace: true });
-      return;
-    }
-
-    await submitBooking();
+    clearPendingBooking();
+    const state = claimGuestDraft(loggedInUser, draft);
+    navigate(state ? location.pathname : "/", { replace: true, state });
   };
 
   const handleCancelBooking = () => {
+    clearChatbotDrafts();
     clearPendingBooking();
     navigate(`/customer/courts/${courtId}`);
   };
@@ -299,7 +285,7 @@ export default function BookingConfirm() {
 
       <AuthRequiredModal
         open={showAuthModal}
-        onClose={() => setShowAuthModal(false)}
+        onClose={() => { clearPendingBooking(); setShowAuthModal(false); }}
         onSuccess={handleAuthSuccess}
       />
 

@@ -107,7 +107,7 @@ export default function AuthRequiredModal({ open, onClose, onSuccess }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 px-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/55 px-4 backdrop-blur-[2px]"
       onClick={(e) => {
         if (e.target === e.currentTarget && !loading) {
           onClose();

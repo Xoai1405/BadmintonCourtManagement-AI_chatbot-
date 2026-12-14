@@ -73,6 +73,7 @@ function HomeRedirect() {
 }
 
 export default function AppRoutes() {
+  const { user } = useAuth();
   const location = useLocation();
   return (
     <Routes>
@@ -87,12 +88,12 @@ export default function AppRoutes() {
       {/* GUEST + CUSTOMER COURT BROWSING */}
       <Route element={<RoleRoute allowedRoles={["CUSTOMER"]} allowGuest />}>
         <Route element={<CustomerLayout />}>
-          <Route path="/customer/recurring-bookings" element={<RecurringBooking key={location.key} />} />
+          <Route path="/customer/recurring-bookings" element={<RecurringBooking key={(user?.id ?? "guest") + ":" + location.key} />} />
           <Route path="/customer/courts" element={<CourtList />} />
-          <Route path="/customer/courts/:id" element={<CourtDetail key={location.key} />} />
+          <Route path="/customer/courts/:id" element={<CourtDetail key={(user?.id ?? "guest") + ":" + location.key} />} />
           <Route
             path="/customer/courts/:id/confirm"
-            element={<BookingConfirm />}
+            element={<BookingConfirm key={(user?.id ?? "guest") + ":" + location.key} />}
           />
         </Route>
       </Route>

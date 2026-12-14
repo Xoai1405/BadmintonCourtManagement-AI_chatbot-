@@ -1,5 +1,6 @@
 import { useAuth } from '../../hooks/useAuth';
-import { resolveChatbotDraft, clearChatbotDrafts } from '../../utils/chatbotBookingDraft';
+import AuthRequiredModal from "../../components/auth/AuthRequiredModal";
+import { claimGuestDraft, resolveChatbotDraft, clearChatbotDrafts } from '../../utils/chatbotBookingDraft';
 import { DAY_TO_ENUM, dayNumbers } from '../../utils/bookingWeekdays';
 import { useState, useEffect, useRef } from 'react'; //BaoDen Them
 import { courtApi } from '../../api/CourtApi'; //BaoDen Them
@@ -13,6 +14,7 @@ export default function RecurringBooking() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
+  const [showAuth, setShowAuth] = useState(false);
   const [chatDraft] = useState(() => {
     const draft = resolveChatbotDraft(user?.id, location.state);
     return draft?.type === 'RECURRING' ? draft : null;
@@ -168,6 +170,10 @@ export default function RecurringBooking() {
   // Hàm xử lý Đặt lịch (Chỉ chạy khi Available)
   const handleSubmitBooking = async () => {
     if (validationStatus !== "AVAILABLE" || submitting || loading) return;
+    if (!user) {
+      setShowAuth(true);
+      return;
+    }
     try {
       setSubmitting(true);
       const payload = {
@@ -206,6 +212,15 @@ export default function RecurringBooking() {
   return (
     <div className="min-h-screen bg-gray-50/50 pb-20">
 
+      <AuthRequiredModal open={showAuth} onClose={() => setShowAuth(false)}
+        onSuccess={(customer) => {
+          setShowAuth(false);
+          const state = claimGuestDraft(customer, {
+            type: 'RECURRING', courtId: Number(selectedCourt), startTime, endTime,
+            startDate, endDate, daysOfWeek: selectedDays.map(day => DAY_TO_ENUM[day]),
+          });
+          navigate(state ? location.pathname : '/', { replace: true, state });
+        }} />
       <div className="max-w-[1000px] mx-auto px-4 mt-8">
         
         <div className="mb-8">
