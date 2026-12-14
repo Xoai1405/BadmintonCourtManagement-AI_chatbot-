@@ -282,11 +282,9 @@ public class BookingService {
 
         public StaffBookingResponse getStaffBookingDetail(Long bookingId) {
                 Booking booking = bookingRepo.findById(bookingId)
-                                .orElseThrow(() -> new ResourceNotFoundException(
-                                                "Không tìm thấy booking"));
-                Booking saved = bookingRepo.save(booking);
-                notificationService.sendBookingConfirmed(saved);
-                return toStaffResponse(saved);
+                        .orElseThrow(() -> new ResourceNotFoundException(
+                                "Không tìm thấy booking"));
+                return toStaffResponse(booking);
         }
 
         /**
@@ -346,7 +344,9 @@ public class BookingService {
                 // Đã xác nhận thì không còn hạn giữ chỗ
                 booking.setExpireAt(null);
 
-                return toStaffResponse(bookingRepo.save(booking));
+                Booking saved = bookingRepo.save(booking);
+                notificationService.sendBookingConfirmed(saved);
+                return toStaffResponse(saved);
         }
 
         /**
