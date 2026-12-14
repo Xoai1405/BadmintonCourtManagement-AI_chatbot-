@@ -361,7 +361,9 @@
             booking={booking}
             onClose={() => setIsRescheduleModalOpen(false)}
             onConfirm={async (payload) => {
-              if (booking.type !== "SINGLE") throw new Error("Chỉ có thể dời từng booking lẻ tại màn hình này.");
+              if (!["SINGLE", "SESSION"].includes(booking.type)) {
+                throw new Error("Vui lòng chọn một buổi cụ thể để dời lịch.");
+              }
               await bookingApi.rescheduleMyBooking(booking.id, payload);
               await fetchBookingDetail();
               return true;
@@ -1102,7 +1104,7 @@
                           <Trash2 size={16} /> Hủy booking
                         </button>
                         <span className="text-[11px] text-gray-400 ml-2 hidden lg:inline-block">
-                          (Hủy booking trước 1 tiếng, dời lịch trước 2 tiếng)
+                          (Hủy booking và dời lịch trước 1 tiếng)
                         </span>
                       </>
                     )}

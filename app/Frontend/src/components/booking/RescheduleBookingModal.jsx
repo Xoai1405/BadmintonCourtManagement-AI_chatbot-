@@ -5,8 +5,7 @@ import { courtApi } from "../../api/CourtApi";
 import { RESCHEDULE_MIN_MINUTES_BEFORE, toBookingDateTime } from "../../utils/bookingTime";
 
 // Popup dời lịch dùng chung cho trang khách (Booking của tôi) và trang nhân viên.
-// Chỉ có UI: giờ trống lấy từ API availability (chỉ đọc). Nút "Xác nhận dời lịch"
-// chưa gọi API nào vì backend chưa làm chức năng dời lịch.
+// Giờ trống lấy từ API availability; nút xác nhận gọi callback để thực hiện API dời lịch.
 // booking cần: courtId, courtName, startDate (YYYY-MM-DD), startTime, endTime (HH:mm);
 // imageUrl, courtDescription, type không bắt buộc.
 

@@ -89,7 +89,7 @@ public class BookingController {
                 return ResponseEntity.ok(bookingService.markPaymentSubmitted(bookingId, currentUser.getUserId()));
         }
 
-        /** Khách tự hủy booking của mình trước giờ chơi tối thiểu hai giờ. */
+        /** Khách tự hủy booking của mình trước giờ chơi tối thiểu một giờ. */
         @PatchMapping("/{bookingId}/cancel")
         public ResponseEntity<BookingDetailResponse> cancelMyBooking(
                         @PathVariable Long bookingId,
