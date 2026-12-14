@@ -10,14 +10,13 @@ export default function ChatbotButton() {
 
   const [isOpen, setIsOpen] = useState(false);
 
-  // Chỉ khách hàng đã đăng nhập mới được sử dụng chatbot.
-  if (!isAuthenticated || user?.role !== "CUSTOMER") {
+  if (isAuthenticated && user?.role !== "CUSTOMER") {
     return null;
   }
 
   return (
     <>
-      <ChatbotWindow
+      <ChatbotWindow key={user?.id ?? "guest"}
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
       />

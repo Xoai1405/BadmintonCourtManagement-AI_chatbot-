@@ -83,6 +83,14 @@ public class SecurityConfig {
                                                                 "/api/v1/bookings/**",
                                                                 "/api/recurring-bookings/**")
                                                 .hasRole("CUSTOMER")
+                                                .requestMatchers(HttpMethod.POST, "/api/v1/chatbot/chat")
+                                                .access(org.springframework.security.authorization.AuthorizationManagers.anyOf(
+                                                        org.springframework.security.authorization.AuthenticatedAuthorizationManager.anonymous(),
+                                                        org.springframework.security.authorization.AuthorityAuthorizationManager.hasRole("CUSTOMER")))
+                                                .requestMatchers(HttpMethod.GET, "/api/v1/chatbot/support")
+                                                .access(org.springframework.security.authorization.AuthorizationManagers.anyOf(
+                                                        org.springframework.security.authorization.AuthenticatedAuthorizationManager.anonymous(),
+                                                        org.springframework.security.authorization.AuthorityAuthorizationManager.hasRole("CUSTOMER")))
                                                 .requestMatchers("/api/v1/chatbot/**")
                                                 .hasRole("CUSTOMER")
                                                 .requestMatchers(HttpMethod.POST, "/api/v1/services")

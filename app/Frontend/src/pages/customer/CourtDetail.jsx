@@ -9,7 +9,6 @@ import {
   Info,
   X,
 } from "lucide-react";
-import ChatbotButton from "../../components/ChatbotButton";
 import { courtApi } from "../../api/CourtApi";
 import { useAuth } from "../../hooks/useAuth";
 import { getCourtTypeLabel } from "../../utils/CourtUtils";
@@ -438,7 +437,6 @@ export default function CourtDetail() {
         </div>
       </div>
 
-      <ChatbotButton />
     </div>
   );
 }

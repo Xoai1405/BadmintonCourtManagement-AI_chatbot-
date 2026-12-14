@@ -24,8 +24,18 @@ class ChatbotSecurityTest {
     @MockitoBean ChatbotSupportService support;
     @MockitoBean JwtService jwt;
     @MockitoBean UserDetailsService users;
-    @Test void supportIsAvailableOnlyToCustomers() throws Exception {
-        mvc.perform(get("/api/v1/chatbot/support")).andExpect(status().isUnauthorized());
+    @Test void guestsAndCustomersCanChatButStaffCannot() throws Exception {
+        String url = "/api/v1/chatbot/chat";
+        String body = "{\"message\":\"Xin chào\"}";
+        mvc.perform(post(url).contentType("application/json").content(body)).andExpect(status().isOk());
+        mvc.perform(post(url).with(user("customer").roles("CUSTOMER")).contentType("application/json").content(body))
+            .andExpect(status().isOk());
+        mvc.perform(post(url).with(user("staff").roles("STAFF")).contentType("application/json").content(body))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test void supportIsAvailableToGuestsAndCustomers() throws Exception {
+        mvc.perform(get("/api/v1/chatbot/support")).andExpect(status().isOk());
         mvc.perform(get("/api/v1/chatbot/support").with(user("manager").roles("MANAGER"))).andExpect(status().isForbidden());
         when(support.get("CONTACT_INFO")).thenReturn(new SupportHandoff("AVAILABLE", "CONTACT_INFO", "support@example.com", null));
         mvc.perform(get("/api/v1/chatbot/support").with(user("customer").roles("CUSTOMER")))
