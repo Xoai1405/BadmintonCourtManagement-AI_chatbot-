@@ -191,6 +191,153 @@ public class BookingNotificationService {
         }
     }
 
+    // 7. Xác nhận booking lẻ
+    public void sendBookingConfirmed(Booking booking) {
+        User customer = booking.getCustomer();
+        String subject = String.format("[SmashFlow] Xác nhận đặt sân thành công #%d", booking.getId());
+        String body = String.format(
+                "Chào %s,\n\n"
+                        + "Nhân viên đã xác nhận thanh toán và giữ lịch đặt sân cho bạn:\n"
+                        + "- Mã booking: #%d (%s)\n"
+                        + "- Sân: %s\n"
+                        + "- Thời gian: %s (%s - %s)\n"
+                        + "- Tiền sân: %,.0fđ\n\n"
+                        + "Vui lòng đến sân đúng giờ để check-in. Chúc bạn có buổi chơi vui vẻ!\n\n"
+                        + "Trân trọng,\nSmashFlow",
+                customer.getFullName(),
+                booking.getId(),
+                booking.getBookingCode(),
+                booking.getCourt().getName(),
+                booking.getBookingDate().format(DATE_FMT),
+                booking.getStartTime().format(TIME_FMT),
+                booking.getEndTime().format(TIME_FMT),
+                booking.getTotalAmount());
+        sendSafely(customer.getEmail(), subject, body);
+    }
+
+    // 8. Xác nhận gói cố định
+    public void sendRecurringBookingConfirmed(RecurringBooking recurring, List<Booking> confirmedSessions) {
+        User customer = recurring.getCustomer();
+        String subject = String.format("[SmashFlow] Xác nhận gói lịch cố định #%d thành công", recurring.getId());
+        String body = String.format(
+                "Chào %s,\n\n"
+                        + "Gói lịch cố định của bạn đã được nhân viên xác nhận:\n"
+                        + "- Mã gói cố định: #%d\n"
+                        + "- Sân: %s\n"
+                        + "- Thời gian gói: %s đến %s\n"
+                        + "- Khung giờ: %s - %s\n"
+                        + "- Số buổi đã xác nhận: %d buổi\n"
+                        + "- Tổng tiền gói: %,.0fđ\n\n"
+                        + "Chúc bạn có những buổi tập luyện thật tốt cùng SmashFlow!\n\n"
+                        + "Trân trọng,\nSmashFlow",
+                customer.getFullName(),
+                recurring.getId(),
+                recurring.getCourt().getName(),
+                recurring.getStartDate().format(DATE_FMT),
+                recurring.getEndDate().format(DATE_FMT),
+                recurring.getStartTime().format(TIME_FMT),
+                recurring.getEndTime().format(TIME_FMT),
+                confirmedSessions.size(),
+                recurring.getTotalAmount());
+        sendSafely(customer.getEmail(), subject, body);
+    }
+
+    // 9. Tự động hủy booking lẻ do hết hạn
+    public void sendBookingExpired(Booking booking) {
+        User customer = booking.getCustomer();
+        String subject = String.format("[SmashFlow] Lịch đặt sân #%d đã bị hủy do quá hạn", booking.getId());
+        String body = String.format(
+                "Chào %s,\n\n"
+                        + "Lịch đặt sân của bạn đã tự động bị hủy do quá thời hạn thanh toán hoặc xác nhận:\n"
+                        + "- Mã booking: #%d (%s)\n"
+                        + "- Sân: %s\n"
+                        + "- Thời gian: %s (%s - %s)\n"
+                        + "- Lý do: %s\n\n"
+                        + "Nếu bạn vẫn có nhu cầu đặt sân, vui lòng đặt lại lịch mới trên hệ thống.\n\n"
+                        + "Trân trọng,\nSmashFlow",
+                customer.getFullName(),
+                booking.getId(),
+                booking.getBookingCode(),
+                booking.getCourt().getName(),
+                booking.getBookingDate().format(DATE_FMT),
+                booking.getStartTime().format(TIME_FMT),
+                booking.getEndTime().format(TIME_FMT),
+                booking.getCancelReason());
+        sendSafely(customer.getEmail(), subject, body);
+    }
+
+    // 10. Tự động hủy gói cố định do hết hạn
+    public void sendRecurringBookingExpired(RecurringBooking recurring) {
+        User customer = recurring.getCustomer();
+        String subject = String.format("[SmashFlow] Gói lịch cố định #%d đã bị hủy do quá hạn", recurring.getId());
+        String body = String.format(
+                "Chào %s,\n\n"
+                        + "Gói lịch cố định của bạn đã tự động bị hủy do quá thời hạn thanh toán hoặc xác nhận:\n"
+                        + "- Mã gói cố định: #%d\n"
+                        + "- Sân: %s\n"
+                        + "- Thời gian gói: %s đến %s (%s - %s)\n"
+                        + "- Lý do: %s\n\n"
+                        + "Nếu bạn vẫn có nhu cầu đặt gói, vui lòng tạo lại đơn mới trên hệ thống.\n\n"
+                        + "Trân trọng,\nSmashFlow",
+                customer.getFullName(),
+                recurring.getId(),
+                recurring.getCourt().getName(),
+                recurring.getStartDate().format(DATE_FMT),
+                recurring.getEndDate().format(DATE_FMT),
+                recurring.getStartTime().format(TIME_FMT),
+                recurring.getEndTime().format(TIME_FMT),
+                recurring.getCancelReason());
+        sendSafely(customer.getEmail(), subject, body);
+    }
+
+    // 11. Khách tự hủy booking lẻ (chuẩn bị sẵn để gắn khi có API khách hủy)
+    public void sendBookingCancelledByCustomer(Booking booking) {
+        User customer = booking.getCustomer();
+        String subject = String.format("[SmashFlow] Xác nhận hủy lịch đặt sân #%d", booking.getId());
+        String body = String.format(
+                "Chào %s,\n\n"
+                        + "Bạn đã hủy thành công lịch đặt sân sau:\n"
+                        + "- Mã booking: #%d (%s)\n"
+                        + "- Sân: %s\n"
+                        + "- Thời gian: %s (%s - %s)\n"
+                        + "- Lý do hủy: %s\n\n"
+                        + "Cảm ơn bạn đã sử dụng dịch vụ của SmashFlow!\n\n"
+                        + "Trân trọng,\nSmashFlow",
+                customer.getFullName(),
+                booking.getId(),
+                booking.getBookingCode(),
+                booking.getCourt().getName(),
+                booking.getBookingDate().format(DATE_FMT),
+                booking.getStartTime().format(TIME_FMT),
+                booking.getEndTime().format(TIME_FMT),
+                booking.getCancelReason() != null ? booking.getCancelReason() : "Khách hàng chủ động hủy");
+        sendSafely(customer.getEmail(), subject, body);
+    }
+
+    // 12. Khách tự hủy gói cố định (chuẩn bị sẵn để gắn khi có API khách hủy)
+    public void sendRecurringBookingCancelledByCustomer(RecurringBooking recurring, List<Booking> cancelledSessions) {
+        User customer = recurring.getCustomer();
+        String subject = String.format("[SmashFlow] Xác nhận hủy gói lịch cố định #%d", recurring.getId());
+        String body = String.format(
+                "Chào %s,\n\n"
+                        + "Bạn đã hủy thành công gói lịch cố định sau:\n"
+                        + "- Mã gói cố định: #%d\n"
+                        + "- Sân: %s\n"
+                        + "- Thời gian gói: %s đến %s\n"
+                        + "- Số buổi đã hủy: %d buổi\n"
+                        + "- Lý do hủy: %s\n\n"
+                        + "Cảm ơn bạn đã sử dụng dịch vụ của SmashFlow!\n\n"
+                        + "Trân trọng,\nSmashFlow",
+                customer.getFullName(),
+                recurring.getId(),
+                recurring.getCourt().getName(),
+                recurring.getStartDate().format(DATE_FMT),
+                recurring.getEndDate().format(DATE_FMT),
+                cancelledSessions != null ? cancelledSessions.size() : 0,
+                recurring.getCancelReason() != null ? recurring.getCancelReason() : "Khách hàng chủ động hủy");
+        sendSafely(customer.getEmail(), subject, body);
+    }
+
     private void sendSafely(String to, String subject, String body) {
         if (to == null || to.isBlank()) {
             return;

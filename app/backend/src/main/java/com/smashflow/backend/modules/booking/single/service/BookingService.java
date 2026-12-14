@@ -193,7 +193,9 @@ public class BookingService {
                 booking.setCancelReason(trimmedReason);
                 booking.setCancelledAt(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")));
                 booking.setExpireAt(null);
-                bookingRepo.save(booking);
+
+                Booking saved = bookingRepo.save(booking);
+                notificationService.sendBookingCancelledByCustomer(saved);
                 return getBookingDetail(bookingId, customerId);
         }
 
@@ -280,8 +282,8 @@ public class BookingService {
 
         public StaffBookingResponse getStaffBookingDetail(Long bookingId) {
                 Booking booking = bookingRepo.findById(bookingId)
-                                .orElseThrow(() -> new ResourceNotFoundException(
-                                                "Không tìm thấy booking"));
+                        .orElseThrow(() -> new ResourceNotFoundException(
+                                "Không tìm thấy booking"));
                 return toStaffResponse(booking);
         }
 
@@ -342,7 +344,9 @@ public class BookingService {
                 // Đã xác nhận thì không còn hạn giữ chỗ
                 booking.setExpireAt(null);
 
-                return toStaffResponse(bookingRepo.save(booking));
+                Booking saved = bookingRepo.save(booking);
+                notificationService.sendBookingConfirmed(saved);
+                return toStaffResponse(saved);
         }
 
         /**

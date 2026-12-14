@@ -140,7 +140,9 @@ public class RecurringBookingManagementService {
                 recurring.setStatus(RecurBookingStatus.CANCELLED);
                 recurring.setCancelReason(trimmedReason);
                 recurring.setCancelledAt(now);
+
                 recurringBookingRepo.save(recurring);
+                notificationService.sendRecurringBookingCancelledByCustomer(recurring, toCancel);
                 return toResponse(recurring, true);
         }
 
@@ -268,6 +270,7 @@ public class RecurringBookingManagementService {
                 }
 
                 bookingRepo.saveAll(pending);
+                notificationService.sendRecurringBookingConfirmed(recurring, pending);
                 return toResponse(recurring, true);
         }
 
