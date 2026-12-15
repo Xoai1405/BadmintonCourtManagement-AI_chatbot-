@@ -93,9 +93,8 @@ class PricingTest {
     void testCalculateCourtPrice_PriceConfigNotFound_ShouldThrowException() {
         when(priceConfigRepo.findByCourtType(CourtType.STANDARD_INDOOR)).thenReturn(Optional.empty());
 
-        assertThrows(ResourceNotFoundException.class, () ->
-                pricingService.calculateCourtPrice(CourtType.STANDARD_INDOOR, LocalTime.of(8, 0), LocalTime.of(10, 0))
-        );
+        assertThrows(ResourceNotFoundException.class, () -> pricingService
+                .calculateCourtPrice(CourtType.STANDARD_INDOOR, LocalTime.of(8, 0), LocalTime.of(10, 0)));
     }
 
     @Test
@@ -104,10 +103,42 @@ class PricingTest {
         when(priceConfigRepo.findByCourtType(CourtType.STANDARD_INDOOR)).thenReturn(Optional.of(priceConfig));
         when(businessHourConfigRepo.findById((short) 1)).thenReturn(Optional.empty());
 
-        ResourceNotFoundException ex = assertThrows(ResourceNotFoundException.class, () ->
-                pricingService.calculateCourtPrice(CourtType.STANDARD_INDOOR, LocalTime.of(8, 0), LocalTime.of(10, 0))
-        );
+        ResourceNotFoundException ex = assertThrows(ResourceNotFoundException.class, () -> pricingService
+                .calculateCourtPrice(CourtType.STANDARD_INDOOR, LocalTime.of(8, 0), LocalTime.of(10, 0)));
 
         assertTrue(ex.getMessage().contains("giờ hoạt động"));
     }
+
+    @Test
+    @DisplayName("Giá 6 (Boundary): Slot bắt đầu đúng PeakStart (17:00 - 17:30) -> 80.000đ")
+    void testCalculateCourtPrice_PeakStartBoundary() {
+        when(priceConfigRepo.findByCourtType(CourtType.STANDARD_INDOOR))
+                .thenReturn(Optional.of(priceConfig));
+        when(businessHourConfigRepo.findById((short) 1))
+                .thenReturn(Optional.of(businessConfig));
+
+        BigDecimal price = pricingService.calculateCourtPrice(
+                CourtType.STANDARD_INDOOR,
+                LocalTime.of(17, 0),
+                LocalTime.of(17, 30));
+
+        assertEquals(new BigDecimal("80000"), price);
+    }
+
+    @Test
+    @DisplayName("Giá 7 (Boundary): Slot kết thúc đúng PeakEnd (19:30 - 20:00) -> 80.000đ")
+    void testCalculateCourtPrice_PeakEndBoundary() {
+        when(priceConfigRepo.findByCourtType(CourtType.STANDARD_INDOOR))
+                .thenReturn(Optional.of(priceConfig));
+        when(businessHourConfigRepo.findById((short) 1))
+                .thenReturn(Optional.of(businessConfig));
+
+        BigDecimal price = pricingService.calculateCourtPrice(
+                CourtType.STANDARD_INDOOR,
+                LocalTime.of(19, 30),
+                LocalTime.of(20, 0));
+
+        assertEquals(new BigDecimal("80000"), price);
+    }
+
 }
