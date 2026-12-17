@@ -148,9 +148,9 @@ class BookingServiceConfirmTest {
                 .sendBookingConfirmed(same(booking));
     }
 
-    // UF04-UTCID02: Không tìm thấy booking hoặc nhân viên
+    // UF04-UTCID02: Không tìm thấy booking
     @Test
-    void confirmBooking_rejectsMissingBookingOrStaff() {
+    void confirmBooking_rejectsMissingBooking() {
 
         // Scenario 1: Booking không tồn tại
         when(bookingRepo.findByIdForUpdate(404L))
@@ -164,7 +164,13 @@ class BookingServiceConfirmTest {
                 "Không tìm thấy booking",
                 bookingException.getMessage());
 
-        // Scenario 2: Nhân viên không tồn tại
+        verify(bookingRepo, never()).save(any(Booking.class));
+    }
+
+    // UF04-UTCID06: Không tìm thấy nhân viên (tách từ UTCID02)
+    @Test
+    void confirmBooking_rejectsMissingStaff() {
+
         when(userRepo.findById(404L))
                 .thenReturn(Optional.empty());
 
@@ -202,9 +208,9 @@ class BookingServiceConfirmTest {
                 .sendBookingConfirmed(any(Booking.class));
     }
 
-    // UF04-UTCID04: Booking không PENDING hoặc chưa PAID
+    // UF04-UTCID04: Booking không còn PENDING
     @Test
-    void confirmBooking_rejectsInvalidBookingState() {
+    void confirmBooking_rejectsNotPendingBooking() {
 
         // Scenario 1: Booking đã CONFIRMED
         booking.setBookingStatus(BookingStatus.CONFIRMED);
@@ -217,7 +223,13 @@ class BookingServiceConfirmTest {
                 "Chỉ xác nhận được booking đang chờ xác nhận",
                 statusException.getMessage());
 
-        // Scenario 2: Booking chưa thanh toán
+        verify(bookingRepo, never()).save(any(Booking.class));
+    }
+
+    // UF04-UTCID07: Booking PENDING nhưng chưa thanh toán (tách từ UTCID04)
+    @Test
+    void confirmBooking_rejectsUnpaidBooking() {
+
         booking.setBookingStatus(BookingStatus.PENDING);
         booking.setPaymentStatus(PaymentStatus.UNPAID);
 

@@ -133,9 +133,9 @@ class BookingServicePaymentTest {
         verify(bookingRepo, times(1)).save(same(booking));
     }
 
-    // UF03-UTCID02: Sai chủ sở hữu hoặc booking thuộc package
+    // UF03-UTCID02: Sai chủ sở hữu booking
     @Test
-    void markPaymentSubmitted_rejectsWrongOwnerAndRecurringBooking() {
+    void markPaymentSubmitted_rejectsWrongOwner() {
 
         ResourceNotFoundException wrongOwner = assertThrows(
                 ResourceNotFoundException.class,
@@ -145,7 +145,13 @@ class BookingServicePaymentTest {
                 "Không tìm thấy thông tin booking",
                 wrongOwner.getMessage());
 
-        // Trường hợp khách đúng nhưng booking thuộc recurring package
+        verify(bookingRepo, never()).save(any(Booking.class));
+    }
+
+    // UF03-UTCID06: Booking thuộc recurring package (tách từ UTCID02)
+    @Test
+    void markPaymentSubmitted_rejectsRecurringBooking() {
+
         booking.setRecurringBooking(new RecurringBooking());
 
         ResourceNotFoundException recurring = assertThrows(

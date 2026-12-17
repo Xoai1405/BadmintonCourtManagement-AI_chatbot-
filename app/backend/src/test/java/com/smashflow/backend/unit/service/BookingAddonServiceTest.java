@@ -181,7 +181,7 @@ class BookingAddonServiceTest {
 
     // UF07-UTCID03: Quantity ngoài khoảng 1..99
     @Test
-    void rejectsQuantityOutsideRangeAndTotalLimit() {
+    void rejectsQuantityOutsideRange() {
 
         // Scenario 1: quantity = 0
         assertThrows(
@@ -199,8 +199,12 @@ class BookingAddonServiceTest {
 
         // Hai trường hợp trên bị từ chối trước khi truy cập repository
         verifyNoInteractions(bookingRepo, lineRepo, serviceRepo);
+    }
 
-        // Scenario 3: Quantity hiện tại 98, thêm 2 sẽ thành 100
+    // UF07-UTCID05: Quantity hiện tại 98, thêm 2 sẽ vượt 99 (tách từ UTCID03)
+    @Test
+    void rejectsQuantityOverTotalLimit() {
+
         BookingService existingLine = line(98, new BigDecimal("10000"));
 
         when(bookingRepo.findByIdForUpdate(10L))
@@ -228,9 +232,9 @@ class BookingAddonServiceTest {
         verify(bookingRepo, never()).save(any(Booking.class));
     }
 
-    // UF07-UTCID04: Booking/package hoặc service không hợp lệ
+    // UF07-UTCID04: Booking/package không ở trạng thái được sửa dịch vụ
     @Test
-    void rejectsWrongStatusInactivePackageAndUnavailableService() {
+    void rejectsWrongBookingOrPackageState() {
 
         when(bookingRepo.findByIdForUpdate(10L))
                 .thenReturn(Optional.of(booking));
@@ -269,19 +273,39 @@ class BookingAddonServiceTest {
                 IllegalStateException.class,
                 () -> addons.add(10L, new BookingServiceRequest(2L, 1)));
 
-        // Scenario 5: Service OUT_OF_STOCK
-        booking.setRecurringBooking(null);
+        verify(lineRepo, never()).save(any(BookingService.class));
+        verify(bookingRepo, never()).save(any(Booking.class));
+    }
+
+    // UF07-UTCID06: Dịch vụ OUT_OF_STOCK (tách từ UTCID04)
+    @Test
+    void rejectsOutOfStockService() {
+
+        when(bookingRepo.findByIdForUpdate(10L))
+                .thenReturn(Optional.of(booking));
 
         service.setStatus(ServiceStatus.OUT_OF_STOCK);
 
         when(serviceRepo.findAvailableByIdForUpdate(2L))
                 .thenReturn(Optional.of(service));
 
-        assertThrows(
+        IllegalStateException outOfStock = assertThrows(
                 IllegalStateException.class,
                 () -> addons.add(10L, new BookingServiceRequest(2L, 1)));
 
-        // Scenario 6: Service không tồn tại
+        assertEquals("Dịch vụ hiện không còn hàng", outOfStock.getMessage());
+
+        verify(lineRepo, never()).save(any(BookingService.class));
+        verify(bookingRepo, never()).save(any(Booking.class));
+    }
+
+    // UF07-UTCID07: Dịch vụ không tồn tại (tách từ UTCID04)
+    @Test
+    void rejectsMissingService() {
+
+        when(bookingRepo.findByIdForUpdate(10L))
+                .thenReturn(Optional.of(booking));
+
         when(serviceRepo.findAvailableByIdForUpdate(2L))
                 .thenReturn(Optional.empty());
 

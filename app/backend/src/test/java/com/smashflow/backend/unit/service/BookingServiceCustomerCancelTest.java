@@ -158,9 +158,9 @@ class BookingServiceCustomerCancelTest {
                 .sendBookingCancelledByCustomer(same(booking));
     }
 
-    // UF09-UTCID02: Sai owner hoặc booking thuộc package
+    // UF09-UTCID02: Sai owner
     @Test
-    void cancelBookingByCustomer_rejectsWrongOwnerOrRecurring() {
+    void cancelBookingByCustomer_rejectsWrongOwner() {
 
         // Scenario 1: Không đúng khách sở hữu
         ResourceNotFoundException wrongOwner = assertThrows(
@@ -172,7 +172,13 @@ class BookingServiceCustomerCancelTest {
                 "Không tìm thấy thông tin booking",
                 wrongOwner.getMessage());
 
-        // Scenario 2: Booking thuộc recurring package
+        verify(bookingRepo, never()).save(any(Booking.class));
+    }
+
+    // UF09-UTCID05: Booking thuộc recurring package (tách từ UTCID02)
+    @Test
+    void cancelBookingByCustomer_rejectsRecurringBooking() {
+
         RecurringBooking recurring = new RecurringBooking();
         booking.setRecurringBooking(recurring);
 
@@ -224,12 +230,12 @@ class BookingServiceCustomerCancelTest {
                 .sendBookingCancelledByCustomer(any(Booking.class));
     }
 
-    // UF09-UTCID04: Hủy không đủ 1 giờ hoặc thiếu lý do
+    // UF09-UTCID04: Hủy khi chỉ còn 40 phút trước giờ chơi
     @Test
-    void cancelBookingByCustomer_rejectsTimeLimitAndBlankReason() {
+    void cancelBookingByCustomer_rejectsWithinOneHour() {
 
         // Scenario 1: Chỉ còn 40 phút trước giờ chơi
-        LocalDateTime nearStart = LocalDateTime.now().plusMinutes(40);
+        LocalDateTime nearStart = LocalDateTime.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).plusMinutes(40);
 
         booking.setBookingDate(nearStart.toLocalDate());
         booking.setStartTime(nearStart.toLocalTime());
@@ -244,8 +250,14 @@ class BookingServiceCustomerCancelTest {
                 "Chỉ có thể hủy booking trước giờ chơi ít nhất 1 giờ",
                 timeException.getMessage());
 
-        // Scenario 2: Giờ chơi còn xa nhưng reason bị bỏ trống
-        LocalDateTime futureStart = LocalDateTime.now().plusDays(2);
+        verify(bookingRepo, never()).save(any(Booking.class));
+    }
+
+    // UF09-UTCID06: Giờ chơi còn xa nhưng reason bị bỏ trống (tách từ UTCID04)
+    @Test
+    void cancelBookingByCustomer_rejectsBlankReason() {
+
+        LocalDateTime futureStart = LocalDateTime.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(2);
 
         booking.setBookingDate(futureStart.toLocalDate());
         booking.setStartTime(LocalTime.of(20, 0));

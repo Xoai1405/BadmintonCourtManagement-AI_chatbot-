@@ -361,8 +361,8 @@ class BookingServiceTest {
 
     // UTCID09 - Ngoài giờ hoạt động hoặc sân bị bảo trì
     @Test
-    @DisplayName("UTCID09: Không cho đặt ngoài giờ hoặc khi sân bị chặn")
-    void createBooking_OutsideBusinessHoursOrBlockedCourt_ShouldThrowException() {
+    @DisplayName("UTCID09: Không cho đặt ngoài giờ hoạt động")
+    void createBooking_OutsideBusinessHours_ShouldThrowException() {
         arrangeValidDependencies();
 
         // Trường hợp 1: Đặt ngoài giờ hoạt động
@@ -380,7 +380,15 @@ class BookingServiceTest {
         assertTrue(outsideHoursException.getMessage()
                 .contains("Sân chỉ hoạt động từ"));
 
-        // Trường hợp 2: Sân đang bảo trì trong khung giờ được đặt
+        verifyNoInteractions(bookingRepo, pricingService);
+    }
+
+    // UTCID11 - Sân đang bảo trì trong khung giờ được đặt (tách từ UTCID09)
+    @Test
+    @DisplayName("UTCID11: Không cho đặt khi sân đang bảo trì")
+    void createBooking_BlockedCourt_ShouldThrowException() {
+        arrangeValidDependencies();
+
         court.setStatus(CourtStatus.MAINTENANCE);
         court.setStatusStartAt(
                 LocalDateTime.of(futureDate, LocalTime.of(20, 0)));
