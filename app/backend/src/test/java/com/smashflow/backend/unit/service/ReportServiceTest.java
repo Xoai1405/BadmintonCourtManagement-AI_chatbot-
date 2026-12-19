@@ -12,6 +12,8 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.DisplayName;
+import com.smashflow.backend.common.exception.ResourceNotFoundException;
 
 import com.smashflow.backend.modules.court.model.BusinessHourConfig;
 import com.smashflow.backend.modules.court.repository.BusinessHourConfigRepository;
@@ -46,6 +48,7 @@ class ReportServiceTest {
     }
 
     @Test
+    @DisplayName("UF31-UTCID01: KPI kỳ hiện tại so với kỳ trước")
     void aggregatesKpisRevenueSourcesAndPreviousPeriod() {
         var result = service.getReport(DAY, DAY);
         assertEquals(new BigDecimal("120000"), result.kpis().revenue());
@@ -63,6 +66,7 @@ class ReportServiceTest {
     }
 
     @Test
+    @DisplayName("UF31-UTCID02: Đủ 6 trạng thái booking, trạng thái không có dữ liệu = 0")
     void returnsSixStatusesIncludingZeros() {
         when(reports.statusCounts(DAY, DAY)).thenReturn(List.of(
                 new StatusRow("CONFIRMED", 2), new StatusRow("CANCELLED", 1)));
@@ -75,6 +79,7 @@ class ReportServiceTest {
     }
 
     @Test
+    @DisplayName("UF31-UTCID03: Phân bổ doanh thu theo giờ/tuần/tháng, top sân và heatmap")
     void distributesRevenueAndOccupancyAcrossHourWeekMonthAndHeatmap() {
         when(reports.revenueRows(DAY, DAY)).thenReturn(List.of(
                 new RevenueRow(DAY, LocalTime.of(6, 0), new BigDecimal("80000")),
@@ -95,6 +100,7 @@ class ReportServiceTest {
     }
 
     @Test
+    @DisplayName("UF31-UTCID04: Không có dữ liệu thì mọi chỉ số bằng 0, không chia cho 0")
     void zeroDataHasFiniteValuesAndZeroChanges() {
         when(reports.totals(any(), any(), any(), any()))
                 .thenReturn(new Totals(BigDecimal.ZERO, BigDecimal.ZERO, 0, 0));
@@ -107,10 +113,52 @@ class ReportServiceTest {
     }
 
     @Test
-    void rejectsInvalidDateRangesBeforeDatabaseAccess() {
-        assertThrows(IllegalArgumentException.class, () -> service.getReport(null, DAY));
-        assertThrows(IllegalArgumentException.class, () -> service.getReport(DAY.plusDays(1), DAY));
-        assertThrows(IllegalArgumentException.class, () -> service.getReport(DAY.minusDays(366), DAY));
+    @DisplayName("UF31-UTCID05: Ngày bắt đầu sau ngày kết thúc")
+    void rejectsReversedDateRangeBeforeDatabaseAccess() {
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> service.getReport(DAY.plusDays(1), DAY));
+        assertEquals("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc", ex.getMessage());
+        verifyNoInteractions(reports);
+    }
+
+    @Test
+    @DisplayName("UF31-UTCID06: Chưa có cấu hình giờ hoạt động")
+    void rejectsMissingBusinessHourConfig() {
+        when(hours.findById((short) 1)).thenReturn(Optional.empty());
+        ResourceNotFoundException ex = assertThrows(ResourceNotFoundException.class,
+                () -> service.getReport(DAY, DAY));
+        assertEquals("Chưa có cấu hình giờ hoạt động", ex.getMessage());
+        verifyNoInteractions(reports);
+    }
+
+    @Test
+    @DisplayName("UF31-UTCID07: Giờ đóng cửa không sau giờ mở cửa")
+    void rejectsInvalidBusinessHours() {
+        BusinessHourConfig invalid = new BusinessHourConfig();
+        invalid.setOpeningTime(LocalTime.of(22, 0));
+        invalid.setClosingTime(LocalTime.of(6, 0));
+        when(hours.findById((short) 1)).thenReturn(Optional.of(invalid));
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> service.getReport(DAY, DAY));
+        assertEquals("Cấu hình giờ hoạt động không hợp lệ", ex.getMessage());
+        verifyNoInteractions(reports);
+    }
+
+    @Test
+    @DisplayName("UF31-UTCID08: Khoảng báo cáo 367 ngày vượt giới hạn 366 ngày")
+    void rejectsRangeOver366Days() {
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> service.getReport(DAY.minusDays(366), DAY));
+        assertEquals("Khoảng báo cáo không được vượt quá 366 ngày", ex.getMessage());
+        verifyNoInteractions(reports);
+    }
+
+    @Test
+    @DisplayName("UF31-UTCID09: Thiếu ngày bắt đầu")
+    void rejectsNullDate() {
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> service.getReport(null, DAY));
+        assertEquals("Vui lòng chọn đủ ngày bắt đầu và ngày kết thúc", ex.getMessage());
         verifyNoInteractions(reports);
     }
 }
