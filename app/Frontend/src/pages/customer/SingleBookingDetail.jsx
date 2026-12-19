@@ -151,6 +151,7 @@
     code: data.code,
     imageUrl: data.courtImageUrl || "",
     courtName: data.courtName || "Chưa có thông tin sân",
+    courtDescription: data.courtDescription || "",
     courtTypeLabel: getCourtTypeLabel(data.courtType),
     isVip: String(data.courtType || "").startsWith("VIP"),
     customerName: data.customer?.fullName || "",
@@ -458,10 +459,12 @@
                       <div className="flex justify-between">
                         <span className="text-gray-500">Loại sân</span>
                         <span className="font-bold text-gray-800">
-                          {booking.courtName} -{" "}
-                          <span className="text-[#00C475]">
-                            {booking.courtDescription.replace(/[()]/g, "")}
-                          </span>
+                          {booking.courtName}
+                          {booking.courtDescription && <>
+                            {" - "}<span className="text-[#00C475]">
+                              {booking.courtDescription.replace(/[()]/g, "")}
+                            </span>
+                          </>}
                         </span>
                       </div>
                       <div className="flex justify-between">
