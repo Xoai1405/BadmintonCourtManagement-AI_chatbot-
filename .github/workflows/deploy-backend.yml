@@ -4,7 +4,7 @@ name: Deploy backend to Azure
 on:
   push:
     branches: [main] # chỉ khi push lên nhánh main
-    paths: ["backend/**"] # và chỉ khi có file trong backend/ thay đổi
+    paths: ["app/backend/**"] # và chỉ khi có file trong backend/ thay đổi
   workflow_dispatch: # cho phép bấm nút chạy tay
 
 jobs:
@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest # GitHub cho mượn một máy Linux
     defaults:
       run:
-        working-directory: backend # các lệnh "run" chạy trong thư mục backend
+        working-directory: app/backend # các lệnh "run" chạy trong thư mục backend
 
     steps:
       # 1. Lấy code về
@@ -38,4 +38,4 @@ jobs:
         with:
           app-name: smashflow-api # <-- sửa chỗ này
           publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
-          package: backend/app.jar
+          package: app/backend/app.jar
