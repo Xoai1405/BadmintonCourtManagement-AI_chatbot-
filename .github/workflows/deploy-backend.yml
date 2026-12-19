@@ -1,0 +1,41 @@
+name: Deploy backend to Azure
+
+# Khi nào chạy
+on:
+  push:
+    branches: [main] # chỉ khi push lên nhánh main
+    paths: ["backend/**"] # và chỉ khi có file trong backend/ thay đổi
+  workflow_dispatch: # cho phép bấm nút chạy tay
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest # GitHub cho mượn một máy Linux
+    defaults:
+      run:
+        working-directory: backend # các lệnh "run" chạy trong thư mục backend
+
+    steps:
+      # 1. Lấy code về
+      - uses: actions/checkout@v4
+
+      # 2. Cài Java 25, lưu cache thư viện Maven cho lần sau build nhanh hơn
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      # 3. Build file .jar. Bỏ qua test vì test cần database trên máy bạn
+      - name: Build
+        run: |
+          chmod +x mvnw
+          ./mvnw -B -DskipTests package
+          cp target/backend-*.jar app.jar
+
+      # 4. Đưa app.jar lên Azure
+      - name: Deploy
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: smashflow-api # <-- sửa chỗ này
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: backend/app.jar
